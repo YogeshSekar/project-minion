@@ -5,6 +5,7 @@ import {
   updateNote as updateNoteService,
   deleteNote as deleteNoteService
 } from '../services/noteService'
+import { playSound } from '../services/soundService'
 
 function useNotes() {
   const [notes, setNotes] = useState([])
@@ -26,6 +27,7 @@ function useNotes() {
   const handleCreateNote = async (payload) => {
     const response = await createNoteService(payload)
     if (response.success) {
+      void playSound('delete')
       await loadNotes()
     } else {
       setError(response.error)

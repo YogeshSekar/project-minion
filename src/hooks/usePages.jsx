@@ -5,6 +5,7 @@ import {
   getPages,
   updatePage as updatePageService
 } from '../services/pageService'
+import { playSound } from '../services/soundService'
 
 const sortPages = pages => [...pages].sort((a, b) =>
   a.sort_order - b.sort_order || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
@@ -50,7 +51,10 @@ function usePages() {
   const deletePage = async id => {
     setError(null)
     const response = await deletePageService(id)
-    if (response.success) setPages(current => current.filter(page => page.id !== id))
+    if (response.success) {
+      void playSound('delete')
+      setPages(current => current.filter(page => page.id !== id))
+    }
     else setError(response.error || 'Could not delete page')
     return response
   }

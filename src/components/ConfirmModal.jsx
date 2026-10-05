@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfirm, onCancel, type = 'confirm' }) {
   if (!isOpen) return null
@@ -25,8 +25,8 @@ function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfi
 
   const colors = getColors()
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-auto">
         <div className="p-6">
           <div className="flex items-center gap-3 mb-4">
@@ -70,7 +70,8 @@ function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfi
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

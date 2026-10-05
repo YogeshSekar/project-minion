@@ -5,6 +5,7 @@ import {
   updateTask as updateTaskService,
   deleteTask as deleteTaskService
 } from '../services/taskService'
+import { playSound } from '../services/soundService'
 
 function useTasks() {
   const [tasks, setTasks] = useState([])
@@ -34,8 +35,10 @@ function useTasks() {
   }
 
   const handleUpdateTask = async (payload) => {
+    const previousTask = payload.id ? tasks.find(task => task.id === payload.id) : null
     const response = await updateTaskService(payload)
     if (response.success) {
+      if (payload.status === 'completed' && previousTask?.status !== 'completed') void playSound('complete')
       // Update local state immediately for better UX
       // Match tasks by id field from backend
       setTasks(prevTasks =>
@@ -57,6 +60,7 @@ function useTasks() {
   const handleDeleteTask = async (id) => {
     const response = await deleteTaskService(id)
     if (response.success) {
+      void playSound('delete')
       await loadTasks()
     } else {
       setError(response.error)

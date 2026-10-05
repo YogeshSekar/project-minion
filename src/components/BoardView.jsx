@@ -184,20 +184,20 @@ function BoardColumn({ title, columnId, tasks, projects, isDropTarget, onMouseEn
       onMouseEnter={() => onMouseEnter(columnId)}
       onMouseLeave={onMouseLeave}
       className={`
-        flex min-w-[260px] w-full flex-col border-r border-slate-200 bg-transparent px-3 transition-all duration-200 dark:border-slate-800
+        flex min-w-[240px] w-full flex-col border-r border-slate-200 bg-transparent px-2 transition-all duration-200 dark:border-slate-800
         ${isDropTarget
           ? `${dropTargetClass} rounded-xl border ring-2 ring-inset shadow-sm`
           : ''
         }
       `}
     >
-      <div className="mb-3 flex items-center gap-2">
-        <ColumnIcon className={`h-5 w-5 ${headerStyle.iconColor}`} />
-        <h3 className="font-semibold text-gray-900 dark:text-slate-100">
+      <div className="mb-2 flex items-center gap-1.5">
+        <ColumnIcon className={`h-3.5 w-3.5 ${headerStyle.iconColor}`} />
+        <h3 className="text-xs font-semibold text-gray-900 dark:text-slate-100">
           {title}
         </h3>
         {tasks.length > 0 && (
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${headerStyle.count}`}>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${headerStyle.count}`}>
             {tasks.length}
           </span>
         )}
@@ -325,7 +325,7 @@ export function BoardView({ tasks, projects, onUpdateTask, onDeleteTask, onEditT
 
   return (
     <div
-      className="h-full w-full overflow-auto bg-transparent p-4 select-none"
+      className="h-full w-full overflow-auto bg-transparent pt-2 select-none"
       onClickCapture={(event) => {
         if (shouldSuppressClick()) {
           event.preventDefault();

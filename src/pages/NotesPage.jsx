@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   FileText,
   FolderOpen,
   Link2,
@@ -598,46 +599,44 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   }, [draft, selectedPage, savingPage])
 
   const loading = projectsLoading || areasLoading || pagesLoading
-
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
-      <div className="relative z-30 flex-none overflow-visible border-b border-slate-200 bg-white">
-        <div className="flex h-16 min-w-0 items-center">
-          <div className="flex h-16 w-72 flex-none items-center justify-between gap-2 border-r border-slate-200 bg-white px-3">
-          <button type="button" onClick={handleCreatePage} className="inline-flex h-9 min-w-[110px] flex-none items-center justify-center gap-2 rounded-full border border-accent-solid bg-accent-solid px-4 text-sm font-semibold text-accent-foreground transition-colors duration-200 hover:border-accent-solid-hover hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" title="Create page">
+    <div className="flex h-full min-h-0 flex-col bg-slate-200/70 dark:bg-slate-950">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-slate-950">
+      {false && <div className="relative z-30 flex-none overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex h-12 min-w-0 items-center">
+          <div className="flex h-full w-[280px] flex-none items-center rounded-l-xl border-r border-slate-200 bg-white px-3 dark:bg-slate-900">
+          <button type="button" onClick={handleCreatePage} className="inline-flex h-8 w-full flex-none items-center justify-center gap-2 rounded-lg border border-accent-solid bg-accent-solid px-3 text-xs font-semibold text-accent-foreground shadow-sm transition-colors duration-200 hover:border-accent-solid-hover hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" title="Create page">
               <Plus className="h-4 w-4" /> New page
             </button>
-            <span className="text-xs font-medium tabular-nums text-slate-500" aria-live="polite">{visiblePages.length} {visiblePages.length === 1 ? 'page' : 'pages'}</span>
           </div>
 
-          <div className="flex h-16 min-w-0 flex-1 items-center gap-3 px-3">
-          <div className="relative w-48 flex-none">
-            <FolderOpen className="pointer-events-none absolute left-3 top-2.5 z-10 h-4 w-4 text-accent-text" />
-            <Select value={selectedProjectId || ''} onChange={changeProject} options={[...projects.map(project => ({ value: String(project.id), label: project.title })), { value: 'unassigned', label: 'Unassigned pages' }]} ariaLabel="Select project" triggerClassName="border-accent-border bg-accent-surface pl-9 pr-3 font-semibold text-accent-text hover:border-accent-focus hover:bg-accent-surface-hover" menuClassName="w-64" />
+          <div className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-r-xl bg-white px-3 dark:bg-slate-900">
+          <div className="relative w-44 flex-none">
+            <FolderOpen className="pointer-events-none absolute left-2.5 top-2 z-10 h-3.5 w-3.5 text-accent-text" />
+            <Select value={selectedProjectId || ''} onChange={changeProject} options={[...projects.map(project => ({ value: String(project.id), label: project.title })), { value: 'unassigned', label: 'Unassigned pages' }]} ariaLabel="Select project" triggerClassName="!h-8 !rounded-lg border-accent-border bg-white pl-8 pr-2 text-xs font-semibold text-slate-700 shadow-sm hover:border-accent-focus hover:bg-white" menuClassName="w-64" />
           </div>
-          <div ref={sectionRailRef} className="relative flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full border border-slate-200 bg-slate-50 p-1 no-scrollbar" aria-label="Sections">
+          <div ref={sectionRailRef} className="relative flex h-8 min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-0.5 no-scrollbar" aria-label="Sections">
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full border border-slate-200 bg-white transition-[transform,width,opacity] duration-300 ease-out ${sectionIndicator.visible ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none absolute inset-y-1 left-0 z-0 rounded-lg border border-slate-200 bg-white shadow-sm transition-[transform,width,opacity] duration-300 ease-out ${sectionIndicator.visible ? 'opacity-100' : 'opacity-0'}`}
             style={{ width: sectionIndicator.width, transform: `translateX(${sectionIndicator.left}px)` }}
           />
-              <button ref={element => { if (element) sectionTabRefs.current.set('all', element); else sectionTabRefs.current.delete('all') }} type="button" onClick={() => changeArea('all')} className={`relative z-10 h-8 flex-none rounded-full px-3.5 text-sm font-medium transition-colors duration-300 ${selectedAreaId === 'all' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
+              <button ref={element => { if (element) sectionTabRefs.current.set('all', element); else sectionTabRefs.current.delete('all') }} type="button" onClick={() => changeArea('all')} className={`relative z-10 h-7 flex-none rounded-lg px-3 text-xs font-medium transition-colors duration-300 ${selectedAreaId === 'all' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
             All pages
           </button>
           {projectAreas.map(area => (
-                <div ref={element => { const key = String(area.id); if (element) sectionTabRefs.current.set(key, element); else sectionTabRefs.current.delete(key) }} key={area.id} className={`group/tab relative z-10 flex h-8 flex-none items-center rounded-full transition-colors duration-300 ${selectedAreaId === String(area.id) ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
-              <button type="button" onClick={() => changeArea(String(area.id))} className="h-full max-w-[180px] truncate pl-4 pr-2 text-sm font-medium" title={area.title}>{area.title}</button>
+                <div ref={element => { const key = String(area.id); if (element) sectionTabRefs.current.set(key, element); else sectionTabRefs.current.delete(key) }} key={area.id} className={`group/tab relative z-10 flex h-7 flex-none items-center rounded-lg transition-colors duration-300 ${selectedAreaId === String(area.id) ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
+              <button type="button" onClick={() => changeArea(String(area.id))} className="h-full max-w-[180px] truncate pl-3 pr-2 text-xs font-medium" title={area.title}>{area.title}</button>
               <button type="button" onClick={() => handleDeleteArea(area)} className="mr-1 grid h-6 w-6 place-items-center rounded-md opacity-0 transition-opacity hover:bg-slate-100 group-hover/tab:opacity-100 focus:opacity-100" title={`Delete ${area.title}`} aria-label={`Delete ${area.title}`}>
                 <X className="h-3 w-3" />
               </button>
             </div>
           ))}
-              <button ref={element => { if (element) sectionTabRefs.current.set('unfiled', element); else sectionTabRefs.current.delete('unfiled') }} type="button" onClick={() => changeArea('unfiled')} className={`relative z-10 h-8 flex-none rounded-full px-3.5 text-sm font-medium transition-colors duration-300 ${selectedAreaId === 'unfiled' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
+              <button ref={element => { if (element) sectionTabRefs.current.set('unfiled', element); else sectionTabRefs.current.delete('unfiled') }} type="button" onClick={() => changeArea('unfiled')} className={`relative z-10 h-7 flex-none rounded-lg px-3 text-xs font-medium transition-colors duration-300 ${selectedAreaId === 'unfiled' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>
             No section
           </button>
           {selectedProject && (isAddingArea ? (
-                <div className="flex h-8 flex-none items-center rounded-full border border-accent-border bg-white px-1">
+                <div className="flex h-8 flex-none items-center rounded-lg border border-accent-border bg-white px-1">
               <input
                 ref={areaInputRef}
                 value={newAreaTitle}
@@ -655,14 +654,14 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
               <button type="button" onClick={() => { setIsAddingArea(false); setNewAreaTitle('') }} className="grid h-6 w-6 place-items-center rounded-md text-slate-400 hover:bg-slate-100"><X className="h-3.5 w-3.5" /></button>
             </div>
           ) : (
-                <button type="button" onClick={() => setIsAddingArea(true)} className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white/70 hover:text-accent-text">
+                <button type="button" onClick={() => setIsAddingArea(true)} className="inline-flex h-7 flex-none items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-white hover:text-accent-text">
               <Plus className="h-3.5 w-3.5" /> Section
             </button>
           ))}
           </div>
           </div>
         </div>
-      </div>
+      </div>}
 
       {(actionError || areasError || pagesError) && (
         <div className="flex flex-none items-center gap-2 border-x border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700">
@@ -671,15 +670,72 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden bg-white">
-        <aside className="flex w-72 flex-none flex-col border-r border-slate-200 bg-white">
-          <div className="flex h-[61px] flex-none items-center justify-between gap-2 border-b border-slate-200 bg-white px-4">
-            <div className="relative w-full">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-600" />
-              <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search pages" className="h-9 w-full rounded-full border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30" />
+      <div className="grid h-[60px] flex-none grid-cols-[240px_270px_minmax(0,1fr)] border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center border-r border-slate-200 px-3 dark:border-slate-700">
+          <div className="relative w-full">
+            <FolderOpen className="pointer-events-none absolute left-2.5 top-2.5 z-10 h-3.5 w-3.5 text-accent-text" />
+            <Select value={selectedProjectId || ''} onChange={changeProject} options={[...projects.map(project => ({ value: String(project.id), label: project.title })), { value: 'unassigned', label: 'Unassigned pages' }]} ariaLabel="Select project" triggerClassName="!h-9 !w-full !rounded-lg border-accent-border bg-white pl-8 pr-2 text-xs font-semibold text-slate-700 hover:border-accent-focus" menuClassName="w-full" />
+          </div>
+        </div>
+        <div className="flex items-center border-r border-slate-200 px-3 dark:border-slate-700">
+          <button type="button" onClick={handleCreatePage} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-accent-border bg-accent-surface px-3 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover" title="Create page">
+            <Plus className="h-3.5 w-3.5" /> New page
+          </button>
+        </div>
+        <div className={`relative flex min-w-0 items-center overflow-visible bg-white px-4 ${propertiesMenuOpen ? 'z-40' : 'z-20'}`}>
+          {selectedPage && draft ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <input ref={titleRef} value={draft.title} onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} className="min-w-[160px] flex-1 truncate bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-300" placeholder="Page title" />
+              <div className="h-5 w-px flex-none bg-slate-200" />
+              <Select value={draft.project_id == null ? '' : String(draft.project_id)} onChange={value => setDraft(current => ({ ...current, project_id: value ? Number(value) : null, area_id: null }))} options={[{ value: '', label: 'No project' }, ...projects.map(project => ({ value: String(project.id), label: project.title }))]} ariaLabel="Page project" className="w-36 flex-none" triggerClassName="!h-8 !rounded-lg text-xs font-medium text-slate-700" menuClassName="w-56" />
+              <Select value={draft.area_id == null ? '' : String(draft.area_id)} onChange={value => setDraft(current => ({ ...current, area_id: value ? Number(value) : null }))} options={[{ value: '', label: 'No section' }, ...draftProjectAreas.map(area => ({ value: String(area.id), label: area.title }))]} ariaLabel="Page section" disabled={draft.project_id == null} className="w-32 flex-none" triggerClassName="!h-8 !rounded-lg text-xs font-medium text-slate-700" menuClassName="w-52" />
+              {dirty && <span className="inline-flex flex-none items-center gap-1 text-[11px] font-semibold text-amber-600"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Unsaved</span>}
+              <div className="flex flex-none items-center gap-2">
+                <button type="button" onClick={handleDeletePage} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete page" aria-label="Delete page"><Trash2 className="h-3.5 w-3.5" /></button>
+                <div ref={propertiesMenuRef} className="relative">
+                  <button type="button" onClick={() => setPropertiesMenuOpen(!propertiesMenuOpen)} className={`grid h-8 w-8 place-items-center rounded-lg border bg-white transition-colors ${propertiesMenuOpen ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`} title="Page properties" aria-label="Page properties" aria-expanded={propertiesMenuOpen} aria-haspopup="dialog"><MoreHorizontal className="h-3.5 w-3.5" /></button>
+                  {propertiesMenuOpen && <div role="dialog" aria-label="Page properties" className="absolute right-0 top-10 z-[90] w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-xl">
+                    <div>
+                      <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Page status</p>
+                      <div className="grid grid-cols-3 gap-1">
+                        {pageStatuses.map(([value, label]) => <button key={value} type="button" onClick={() => setDraft(current => ({ ...current, status: value }))} aria-pressed={draft.status === value} className={`h-8 rounded-md border px-2 text-xs font-medium transition-colors ${draft.status === value ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{label}</button>)}
+                      </div>
+                    </div>
+                    <div className="mt-3 border-t border-slate-100 pt-3">
+                      <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Page type</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {pageTypes.map(([value, label]) => <button key={value} type="button" onClick={() => setDraft(current => ({ ...current, page_type: value }))} aria-pressed={draft.page_type === value} className={`h-8 rounded-md border px-2 text-xs font-medium transition-colors ${draft.page_type === value ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{label}</button>)}
+                      </div>
+                    </div>
+                  </div>}
+                </div>
+                <button type="button" onClick={handleSavePage} disabled={!dirty || !draft.title.trim() || savingPage} className="inline-flex h-8 min-w-[76px] items-center justify-center gap-2 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40">{savingPage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Save</button>
+              </div>
+            </div>
+          ) : <span className="text-xs font-medium text-slate-400">Select a page to view its details</span>}
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 gap-0 overflow-hidden bg-white dark:bg-slate-900">
+        <aside className="flex w-[240px] flex-none flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar" aria-label="Sections">
+              <div className="flex h-10 items-center justify-between border-b border-slate-200 px-3"><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Sections</span>{selectedProject && !isAddingArea && <button type="button" onClick={() => setIsAddingArea(true)} className="grid h-6 w-6 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-accent-text" title="Add section" aria-label="Add section"><Plus className="h-3.5 w-3.5" /></button>}</div>
+              <button type="button" onClick={() => changeArea('all')} className={`flex h-10 w-full items-center justify-between border-b border-slate-200 px-3 text-left text-xs font-medium ${selectedAreaId === 'all' ? 'bg-accent-surface font-semibold text-accent-text' : 'text-slate-700 hover:bg-white'}`}><span>All pages</span>{selectedAreaId === 'all' && <ChevronRight className="h-3.5 w-3.5 flex-none" />}</button>
+              {projectAreas.map(area => <div key={area.id} className={`group/tab flex h-10 items-center border-b border-slate-200 ${selectedAreaId === String(area.id) ? 'bg-accent-surface text-accent-text' : 'text-slate-700 hover:bg-white'}`}><button type="button" onClick={() => changeArea(String(area.id))} className="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3 text-left text-xs font-medium" title={area.title}><span className="truncate">{area.title}</span>{selectedAreaId === String(area.id) && <ChevronRight className="h-3.5 w-3.5 flex-none" />}</button><button type="button" onClick={() => handleDeleteArea(area)} className="mr-2 grid h-6 w-6 flex-none place-items-center rounded-md opacity-0 hover:bg-white hover:text-red-600 group-hover/tab:opacity-100" title={`Delete ${area.title}`} aria-label={`Delete ${area.title}`}><X className="h-3 w-3" /></button></div>)}
+              <button type="button" onClick={() => changeArea('unfiled')} className={`flex h-10 w-full items-center justify-between border-b border-slate-200 px-3 text-left text-xs font-medium ${selectedAreaId === 'unfiled' ? 'bg-accent-surface font-semibold text-accent-text' : 'text-slate-700 hover:bg-white'}`}><span>No section</span>{selectedAreaId === 'unfiled' && <ChevronRight className="h-3.5 w-3.5 flex-none" />}</button>
+              {selectedProject && isAddingArea && <div className="mt-1 flex h-8 items-center rounded-lg border border-accent-border bg-white px-1"><input ref={areaInputRef} value={newAreaTitle} onChange={event => setNewAreaTitle(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') handleCreateArea(); if (event.key === 'Escape') { setIsAddingArea(false); setNewAreaTitle('') } }} placeholder="Section name" className="min-w-0 flex-1 bg-transparent px-1.5 text-xs font-semibold outline-none" /><button type="button" onClick={handleCreateArea} disabled={!newAreaTitle.trim() || savingArea} className="grid h-6 w-6 place-items-center text-accent-text disabled:opacity-40">{savingArea ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}</button><button type="button" onClick={() => { setIsAddingArea(false); setNewAreaTitle('') }} className="grid h-6 w-6 place-items-center text-slate-400"><X className="h-3 w-3" /></button></div>}
             </div>
           </div>
+        </aside>
 
+        <aside className="flex w-[270px] flex-none flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex h-10 flex-none items-center border-b border-slate-200 bg-white px-3">
+            <div className="relative w-full">
+              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-600" />
+              <input value={search} onChange={event => setSearch(event.target.value)} placeholder={`Search ${visiblePages.length} ${visiblePages.length === 1 ? 'page' : 'pages'}`} aria-label={`Search ${visiblePages.length} ${visiblePages.length === 1 ? 'page' : 'pages'}`} className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30" />
+            </div>
+          </div>
           <div key={`${selectedProjectId}-${selectedAreaId}`} className="page-panel-transition min-h-0 flex-1 overflow-y-auto no-scrollbar">
             {loading ? (
               <div className="space-y-2 p-1">{[1, 2, 3].map(item => <div key={item} className="h-16 animate-pulse rounded-xl bg-slate-100" />)}</div>
@@ -688,7 +744,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                 key={page.id}
                 type="button"
                 onClick={() => selectPage(page)}
-                className={`relative flex h-11 w-full items-center gap-2 border-b border-slate-200 px-4 text-left text-sm font-medium transition-colors last:border-b-0 ${
+                className={`relative flex h-10 w-full items-center gap-2 border-b border-slate-200 px-3 text-left text-xs font-semibold transition-colors last:border-b-0 ${
                   selectedPageId === page.id
                         ? 'bg-accent-surface font-semibold text-accent-text'
                     : 'text-slate-700 hover:bg-white/90 hover:text-slate-900'
@@ -711,29 +767,10 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 bg-slate-100">
+        <main className="min-w-0 flex-1 overflow-hidden bg-white dark:bg-slate-900">
           {selectedPage && draft ? (
             <div className="flex h-full min-h-0 flex-col">
-              <div className="relative z-20 flex-none overflow-visible border-b border-slate-200 bg-white px-5 py-3">
-                <div className="flex min-w-[720px] items-center gap-3">
-                  <input ref={titleRef} value={draft.title} onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} className="min-w-[220px] flex-1 truncate bg-transparent text-lg font-semibold text-slate-900 outline-none placeholder:text-slate-300" placeholder="Page title" />
-                  <div className="h-6 w-px flex-none bg-slate-200" />
-                  <div className="flex flex-none items-center gap-2">
-                      <Select value={draft.status} onChange={value => setDraft(current => ({ ...current, status: value }))} options={pageStatuses.map(([value, label]) => ({ value, label }))} ariaLabel="Page status" className="w-28" triggerClassName={`text-xs font-semibold ${statusStyles[draft.status] || statusStyles.draft}`} />
-                      <span className="text-xs text-slate-600">Updated {new Date(selectedPage.updated_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-                      {dirty && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Unsaved</span>}
-                  </div>
-                  <div className="flex flex-none items-center gap-2">
-                    <button type="button" onClick={handleDeletePage} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete page" aria-label="Delete page"><Trash2 className="h-4 w-4" /></button>
-                    <div ref={propertiesMenuRef} className="relative"><button type="button" onClick={() => setPropertiesMenuOpen(!propertiesMenuOpen)} className={`grid h-9 w-9 place-items-center rounded-full border transition-colors ${propertiesMenuOpen ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`} title="Page properties" aria-label="Page properties" aria-expanded={propertiesMenuOpen}><MoreHorizontal className="h-4 w-4" /></button>{propertiesMenuOpen && <div className="absolute right-0 top-11 z-[90] w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Page type</p><Select value={draft.page_type} onChange={value => setDraft(current => ({ ...current, page_type: value }))} options={pageTypes.map(([value, label]) => ({ value, label }))} ariaLabel="Page type" /></div><div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Project</p><Select value={draft.project_id == null ? '' : String(draft.project_id)} onChange={value => setDraft(current => ({ ...current, project_id: value ? Number(value) : null, area_id: null }))} options={[{ value: '', label: 'No project' }, ...projects.map(project => ({ value: String(project.id), label: project.title }))]} ariaLabel="Page project" menuClassName="right-0 left-auto w-full" /></div><div><p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Section</p><Select value={draft.area_id == null ? '' : String(draft.area_id)} onChange={value => setDraft(current => ({ ...current, area_id: value ? Number(value) : null }))} options={[{ value: '', label: 'No section' }, ...draftProjectAreas.map(area => ({ value: String(area.id), label: area.title }))]} ariaLabel="Page section" disabled={draft.project_id == null} menuClassName="bottom-full top-auto mb-1 mt-0 w-full" /></div></div>}</div>
-                    <button type="button" onClick={handleSavePage} disabled={!dirty || !draft.title.trim() || savingPage} className="inline-flex h-9 min-w-[88px] items-center justify-center gap-2 rounded-full bg-accent-solid px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40">
-                      {savingPage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                      Save
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="flex h-12 flex-none items-end gap-1 border-b border-slate-200 bg-white px-5" role="tablist" aria-label="Page sections">
+              <div className="flex h-10 flex-none items-end gap-1 border-b border-slate-200 bg-white px-4" role="tablist" aria-label="Page sections">
                 {[
                   ['content', 'Content', FileText, null],
                   ['tasks', 'Tasks', ListTodo, linkedTaskIds.length],
@@ -745,7 +782,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                     role="tab"
                     aria-selected={pageView === value}
                     onClick={() => setPageView(value)}
-                        className={`relative inline-flex h-12 items-center gap-2 px-3 text-sm font-medium transition-colors ${pageView === value ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}
+                        className={`relative inline-flex h-10 items-center gap-1.5 px-2.5 text-xs font-medium transition-colors ${pageView === value ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}
                   >
                     <Icon className="h-4 w-4" />
                     {label}
@@ -756,20 +793,20 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
               </div>
 
               {pageView === 'content' ? (
-                <div key="content" className="page-panel-transition min-h-0 flex-1 bg-slate-100 p-3">
-                  <div className="mx-auto h-full max-w-5xl rounded-xl border border-slate-200 bg-[#fffefa]">
+                <div key="content" className="page-panel-transition min-h-0 flex-1 bg-white">
+                  <div className="h-full w-full bg-white">
                     <TipTapEditor key={selectedPage.id} content={draft.content} onChange={content => setDraft(current => ({ ...current, content }))} onPinSelection={addTextPin} pinnedItems={pagePins.map(pin => ({ ...pin, displayText: pin.linked_page_id ? pages.find(page => page.id === pin.linked_page_id)?.title || pin.text : pin.text }))} onUnpin={removePagePin} pinBusy={pinBusy || pinsLoading} pageLinkOptions={pages.filter(page => page.id !== selectedPage.id)} onPinPageLink={addPagePin} onOpenPageLink={openLinkedPage} />
                   </div>
                 </div>
               ) : pageView === 'tasks' ? (
-                <div key="tasks" className="page-panel-transition min-h-0 flex-1 overflow-y-auto bg-slate-100 p-5 no-scrollbar">
-                  <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div key="tasks" className="page-panel-transition min-h-0 flex-1 overflow-y-auto bg-white no-scrollbar">
+                  <div className="min-h-full w-full overflow-hidden bg-white">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
                       <div>
                         <h3 className="text-sm font-semibold text-slate-800">Linked tasks</h3>
                         <p className="mt-0.5 text-xs text-slate-400">{linkedTasks.filter(task => task.status === 'completed').length} of {linkedTasks.length} completed</p>
                       </div>
-                      <button type="button" onClick={() => setShowTaskPicker(value => !value)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50" aria-expanded={showTaskPicker}>
+                      <button type="button" onClick={() => setShowTaskPicker(value => !value)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-accent-border hover:bg-slate-50" aria-expanded={showTaskPicker}>
                         <Link2 className="h-3.5 w-3.5" /> Link existing
                       </button>
                     </div>
@@ -780,7 +817,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                       </div>
                     </div>}
                     <div className="flex items-center gap-2 border-b border-slate-200 bg-sky-50/70 px-4 py-3">
-                        <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-accent-muted text-accent-text"><Plus className="h-4 w-4" /></span>
+                        <span className="grid h-7 w-7 flex-none place-items-center rounded-lg border border-slate-200 bg-white text-accent-text shadow-sm"><Plus className="h-4 w-4" /></span>
                       <input
                         value={newTaskTitle}
                         onChange={event => setNewTaskTitle(event.target.value)}
@@ -788,11 +825,11 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                         placeholder="Add a task to this page…"
                         className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-800 outline-none placeholder:text-slate-400"
                       />
-                        <button type="button" onClick={addPageTask} disabled={!newTaskTitle.trim() || taskActionBusy} className="h-8 rounded-full border border-accent-border bg-accent-surface px-4 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover disabled:opacity-40">{taskActionBusy ? 'Adding…' : 'Add'}</button>
+                        <button type="button" onClick={addPageTask} disabled={!newTaskTitle.trim() || taskActionBusy} className="h-8 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-accent-text shadow-sm transition-colors hover:border-accent-border disabled:opacity-40">{taskActionBusy ? 'Adding…' : 'Add'}</button>
                     </div>
                     <div>
                       {linksLoading || tasksLoading ? <p className="px-4 py-6 text-center text-sm text-slate-500">Loading linked tasks…</p> : linkedTasks.length ? linkedTasks.map(task => (
-                        <div key={task.id} className="group flex min-h-12 items-center gap-3 border-b border-slate-200 px-4 py-2 last:border-b-0 hover:bg-slate-50/80">
+                        <div key={task.id} className="group flex min-h-10 items-center gap-2 border-b border-slate-200 px-3 py-1.5 last:border-b-0 hover:bg-slate-50/80">
                           <button
                             type="button"
                             onClick={() => togglePageTask(task)}
@@ -802,15 +839,15 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                           >
                             {task.status === 'completed' && <Check className="h-3 w-3" strokeWidth={3} />}
                           </button>
-                              <button type="button" onClick={() => openTaskModal?.(task, 'edit')} className={`min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent-text ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</button>
-                          <span className={`inline-flex h-6 flex-none items-center rounded-full border px-2.5 text-[11px] font-semibold ${task.status === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : task.status === 'in_progress' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
+                              <button type="button" onClick={() => openTaskModal?.(task, 'edit')} className={`min-w-0 flex-1 truncate text-left text-xs font-semibold hover:text-accent-text ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</button>
+                          <span className={`inline-flex h-5 flex-none items-center rounded-full border px-2 text-[10px] font-semibold ${task.status === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : task.status === 'in_progress' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
                             {task.status === 'completed' ? 'Completed' : task.status === 'in_progress' ? 'In Progress' : 'To Do'}
                           </span>
-                          <span className="inline-flex h-6 flex-none items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600">
+                          <span className="inline-flex h-5 flex-none items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-600">
                             <span className={`h-2 w-2 rounded-full ${task.priority === 'high' ? 'bg-red-500' : task.priority === 'medium' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
                             {task.priority[0].toUpperCase() + task.priority.slice(1)}
                           </span>
-                          <span className="inline-flex h-6 flex-none items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600">
+                          <span className="inline-flex h-5 flex-none items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-600">
                             <CalendarDays className="h-3.5 w-3.5" /> {task.scheduled_date || task.due_date || 'No date'}
                           </span>
                           <button type="button" onClick={() => unlinkPageTask(task.id)} disabled={taskActionBusy} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600" title="Unlink task from page" aria-label={`Unlink ${task.title}`}><X className="h-3.5 w-3.5" /></button>
@@ -820,23 +857,23 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                   </div>
                 </div>
               ) : (
-                <div key="updates" className="page-panel-transition flex min-h-0 flex-1 flex-col bg-slate-100">
+                <div key="updates" className="page-panel-transition flex min-h-0 flex-1 flex-col bg-white">
                   <div ref={updateTimelineRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-6" role="log" aria-label="Page updates">
-                    <div className="mx-auto max-w-3xl">
+                    <div className="w-full">
                       {updatesLoading ? (
                         <p className="py-8 text-center text-sm text-slate-500">Loading updates…</p>
                       ) : updates.length ? (
                         <div className="space-y-5 pb-4">
                           {updates.map(item => (
                             <article key={item.id} className="group flex items-start gap-3">
-                            <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-accent-muted text-xs font-bold text-accent-text">U</span>
+                            <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-accent-solid text-xs font-bold text-accent-foreground shadow-sm">U</span>
                               <div className="min-w-0 flex-1">
                                 <div className="mb-1.5 flex items-center gap-2 text-xs text-slate-500">
-                                  <span className="font-semibold text-slate-800">Update</span>
+                                  <span className="font-semibold text-accent-text">Update</span>
                                   <span>{formatUpdateDay(item.update_date)} · {formatUpdateTime(item.created_at)}</span>
                                   {item.updated_at !== item.created_at && <span>· Edited</span>}
                                 </div>
-                                <div className="rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                                <div className="rounded-2xl rounded-tl-md border border-accent-border bg-accent-surface/55 px-4 py-3 shadow-sm transition-colors hover:bg-accent-surface/75">
                               <div className="prose prose-sm max-w-none break-words text-slate-800 prose-p:my-1 prose-a:text-accent-text prose-a:underline prose-img:max-w-full prose-img:rounded-lg" dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(item.content) }} />
                                 </div>
                                 <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
@@ -857,14 +894,14 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                     </div>
                   </div>
                   <div className="flex-none border-t border-slate-200 bg-white px-5 py-3">
-                    <div className="mx-auto max-w-3xl">
+                    <div className="w-full">
                   {editingUpdateId && <div className="mb-2 flex items-center justify-between text-xs font-medium text-accent-text"><span>Editing update</span><button type="button" onClick={stopEditingUpdate} className="text-slate-500 hover:text-slate-800">Cancel edit</button></div>}
                   <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm transition-colors focus-within:border-accent-focus focus-within:ring-2 focus-within:ring-accent-focus/30" onKeyDownCapture={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); saveUpdate() } }}>
                         <TipTapEditor key={`${selectedPage.id}-${editingUpdateId || 'new'}`} content={updateDraft} onChange={setUpdateDraft} compact maxImageBytes={5 * 1024 * 1024} onImageError={setUpdateError} />
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-3">
                         <p className={`min-w-0 text-xs ${updateError ? 'text-red-600' : 'text-slate-400'}`}>{updateError || 'Enter for a new line · Ctrl+Enter to post · Images up to 5 MB'}</p>
-                      <button type="button" onClick={saveUpdate} disabled={updateBusy || !hasUpdateContent(updateDraft)} className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-accent-solid px-4 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-3.5 w-3.5" />{updateBusy ? 'Saving…' : editingUpdateId ? 'Save changes' : 'Post update'}</button>
+                      <button type="button" onClick={saveUpdate} disabled={updateBusy || !hasUpdateContent(updateDraft)} className="inline-flex h-8 flex-none items-center gap-1.5 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-3.5 w-3.5" />{updateBusy ? 'Saving…' : editingUpdateId ? 'Save changes' : 'Post update'}</button>
                       </div>
                     </div>
                   </div>

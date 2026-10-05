@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, CalendarPlus, Check, CirclePlay, GripVertical, Link2, MoreHorizontal, Pencil, Play, RotateCcw, Square, Trash2, X } from 'lucide-react'
+import { Calendar, CalendarPlus, Check, CirclePlay, GripVertical, Link2, MoreHorizontal, Pencil, Play, RotateCcw, Square, Target, Trash2, X } from 'lucide-react'
 import { formatDate, isOverdue, getPriorityBgColor, getTaskStatusBadge, getTaskStatusLabel } from '../utils/helpers'
 
 function TaskCard({ 
@@ -15,6 +15,7 @@ function TaskCard({
   runningActivity,
   onDelete,
   onAddToToday,
+  onSetNextFocus,
   onMouseDown,
   isDragging,
   hideStatus = false,
@@ -130,7 +131,7 @@ function TaskCard({
   }
 
   if (compact) {
-    const badgeClass = 'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold leading-none'
+    const badgeClass = 'inline-flex h-5 max-w-full items-center gap-1 rounded-full border px-2 text-[10px] font-semibold leading-none'
 
     return (
       <div
@@ -143,9 +144,9 @@ function TaskCard({
           }
           if (!isDragging) onEdit(task)
         }}
-        className={`group relative rounded-xl border bg-white p-3 shadow-sm transition-all duration-200 ease-out dark:bg-slate-900 dark:shadow-none
+        className={`group relative rounded-lg border bg-white p-2.5 transition-all duration-200 ease-out dark:bg-slate-900 ${onSetNextFocus ? 'shadow-none' : 'shadow-sm dark:shadow-none'}
           ${isDragging ? 'cursor-grabbing opacity-40' : 'cursor-pointer'}
-        ${isDraft ? 'border-sky-300 ring-2 ring-sky-100 shadow-md dark:border-sky-700 dark:ring-sky-900' : isRunning ? 'border-emerald-400 ring-1 ring-emerald-100 shadow-md dark:ring-emerald-900' : accent ? 'border-accent-border bg-accent-surface/60 hover:-translate-y-0.5 hover:border-accent-focus hover:bg-accent-surface hover:shadow-md' : 'border-slate-200/90 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-700 dark:hover:border-slate-600'}
+        ${isDraft ? 'border-sky-300 ring-2 ring-sky-100 shadow-md dark:border-sky-700 dark:ring-sky-900' : isRunning ? 'border-emerald-400 ring-1 ring-emerald-100 shadow-md dark:ring-emerald-900' : accent ? 'border-accent-border bg-accent-surface/60 hover:-translate-y-0.5 hover:border-accent-focus hover:bg-accent-surface hover:shadow-md' : onSetNextFocus ? 'border-slate-200 hover:border-accent-border dark:border-slate-700' : 'border-slate-200/90 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-700 dark:hover:border-slate-600'}
         `}
       >
         {/* Primary row */}
@@ -207,7 +208,7 @@ function TaskCard({
                   else cancelTitleEdit()
                 }
               }}
-              className="min-w-0 flex-1 rounded-md border border-sky-300 bg-white px-1.5 py-0.5 text-sm font-semibold leading-5 text-slate-900 outline-none ring-2 ring-sky-100"
+              className="min-w-0 flex-1 rounded-md border border-sky-300 bg-white px-1.5 py-0.5 text-xs font-semibold leading-4 text-slate-900 outline-none ring-2 ring-sky-100"
               aria-label="Edit task title"
               placeholder={isDraft ? 'Task title' : ''}
               disabled={draftSaving}
@@ -221,7 +222,7 @@ function TaskCard({
                 setIsEditingTitle(true)
               }}
               onMouseDown={(e) => e.stopPropagation()}
-              className={`min-w-0 flex-1 break-words rounded px-0.5 text-sm font-semibold leading-5 transition-colors hover:bg-sky-50 ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-900'}`}
+              className={`min-w-0 flex-1 break-words rounded px-0.5 text-xs font-semibold leading-4 transition-colors hover:bg-sky-50 ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-900'}`}
               title="Click to edit title"
             >
               {task.title}
@@ -306,27 +307,27 @@ function TaskCard({
         </div>
 
         {/* Badges stay visible; quick actions join the same footer on hover. */}
-        <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2">
+        <div className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-1.5">
           <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
             <span className={`${badgeClass} flex-none ${priorityBadge}`}>
               {task.priority ? `${task.priority.charAt(0).toUpperCase()}${task.priority.slice(1)}` : 'Medium'}
             </span>
 
             {project && (
-              <span className="inline-flex min-w-0 flex-none items-center border-l border-slate-200 pl-2 text-xs font-medium text-slate-600" title={`Project: ${project.title}`}>
+              <span className="inline-flex min-w-0 flex-none items-center border-l border-slate-200 pl-2 text-[10px] font-medium text-slate-600" title={`Project: ${project.title}`}>
                 <span className="truncate">{project.title}</span>
               </span>
             )}
 
             {dueDateText && (
-              <span className={`inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-xs font-medium ${overdue ? 'text-red-700' : 'text-slate-600'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
+              <span className={`inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-[10px] font-medium ${overdue ? 'text-red-700' : 'text-slate-600'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
                 <Calendar className="h-3.5 w-3.5 flex-none" />
                 {dueDateText}
               </span>
             )}
 
             {task.is_recurring === 1 && (
-              <span className="inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-xs font-medium text-slate-600" title="Recurring task">
+              <span className="inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-[10px] font-medium text-slate-600" title="Recurring task">
                 <RotateCcw className="h-3.5 w-3.5 flex-none" />
                 {task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}
               </span>
@@ -339,8 +340,11 @@ function TaskCard({
             )}
           </div>
 
-          {!isDraft && (onStartActivity || onAddToToday) && (
+          {!isDraft && (onStartActivity || onAddToToday || onSetNextFocus) && (
           <div className="flex max-w-0 flex-none items-center justify-end gap-1 overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover:max-w-20 group-hover:opacity-100 group-focus-within:max-w-20 group-focus-within:opacity-100">
+            {onSetNextFocus && (
+              <button type="button" onClick={event => { event.stopPropagation(); onSetNextFocus(task) }} onMouseDown={event => event.stopPropagation()} disabled={task.status === 'completed'} className="grid h-7 w-7 flex-none place-items-center rounded-md text-slate-500 transition-colors hover:bg-accent-surface hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40" title="Set as next focus" aria-label="Set as next focus"><Target className="h-4 w-4" /></button>
+            )}
             {onStartActivity && onStopActivity && (
               isRunning ? (
                 <button
@@ -350,7 +354,7 @@ function TaskCard({
                     onStopActivity()
                   }}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="relative grid h-7 w-7 place-items-center rounded-md bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100"
+                  className="relative grid h-7 w-7 flex-none place-items-center rounded-md bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100"
                   title="Stop time tracking"
                   aria-label="Stop time tracking"
                 >
@@ -365,7 +369,8 @@ function TaskCard({
                     onStartActivity(task)
                   }}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="grid h-7 w-7 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  disabled={Boolean(onSetNextFocus && task.status === 'completed')}
+                  className="grid h-7 w-7 flex-none place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
                   title="Start time tracking"
                   aria-label="Start time tracking"
                 >

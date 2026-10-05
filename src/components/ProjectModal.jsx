@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Trash2, X } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
+import { playSound } from '../services/soundService'
 import DatePickerField from './DatePickerField'
 
 const blank = () => ({ title: '', description: '', start_date: new Date().toISOString().split('T')[0], deadline: '', priority: 'medium', progress: 0, status: 'planning' })
@@ -52,7 +53,7 @@ function ProjectModal({ isOpen, onClose, project = null, mode = 'create', onSave
     try {
       const response = await invoke('delete_project', { id: project.id })
       if (!response.success) setErrors({ submit: response.error || 'Could not delete project' })
-      else { onDelete(project.id); onClose() }
+      else { void playSound('delete'); onDelete(project.id); onClose() }
     } catch (error) { setErrors({ submit: error?.toString?.() || 'Could not delete project' }) }
     finally { setDeleting(false); setConfirmDelete(false) }
   }

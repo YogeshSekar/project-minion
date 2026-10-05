@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { startActivity, stopCurrentActivity } from '../services/activityService'
 import { getRunningActivity } from '../services/api'
-import { sendFocusMilestoneNotification } from '../services/notificationService'
+import { sendFocusMilestoneNotification, sendMeetingOverrunNotification } from '../services/notificationService'
+import { playSound } from '../services/soundService'
 
 function useTimer() {
   const [elapsedTime, setElapsedTime] = useState(0) // elapsed time in seconds
@@ -11,6 +12,8 @@ function useTimer() {
   const [runningActivity, setRunningActivity] = useState(null)
   const activityStartTimeRef = useRef(null)
   const focusMilestoneNotifiedRef = useRef(null)
+  const meetingScheduledEndRef = useRef(null)
+  const meetingOverrunNotifiedRef = useRef(null)
   
   // UI states
   const [isTimerOpen, setIsTimerOpen] = useState(false)
@@ -36,6 +39,39 @@ function useTimer() {
       console.error('Could not send focus milestone notification:', error)
     })
   }, [elapsedTime, isTimerRunning, runningActivity, trackedTask])
+
+  useEffect(() => {
+    let cancelled = false
+    meetingScheduledEndRef.current = null
+    meetingOverrunNotifiedRef.current = null
+    if (!isTimerRunning || runningActivity?.reference_type !== 'meeting' || !runningActivity.reference_id) return () => { cancelled = true }
+
+    invoke('get_meeting_by_id', { id: runningActivity.reference_id }).then(response => {
+      if (cancelled || !response?.success || !response.data) return
+      const meeting = response.data
+      let scheduledEnd = new Date(meeting.end_time)
+      if (Number.isNaN(scheduledEnd.getTime()) && meeting.date && meeting.end_time) {
+        scheduledEnd = new Date(`${meeting.date}T${meeting.end_time}`)
+      }
+      if (!Number.isNaN(scheduledEnd.getTime())) meetingScheduledEndRef.current = scheduledEnd.getTime()
+    }).catch(error => console.error('Could not load the tracked meeting schedule:', error))
+
+    return () => { cancelled = true }
+  }, [isTimerRunning, runningActivity?.id, runningActivity?.reference_id, runningActivity?.reference_type])
+
+  useEffect(() => {
+    if (!isTimerRunning || runningActivity?.reference_type !== 'meeting') return
+    const scheduledEnd = meetingScheduledEndRef.current
+    if (!scheduledEnd) return
+    const overrunBucket = Math.floor((Date.now() - scheduledEnd) / (5 * 60 * 1000))
+    if (overrunBucket < 1) return
+    const reminderKey = `${runningActivity.id}:${overrunBucket}`
+    if (meetingOverrunNotifiedRef.current === reminderKey) return
+    meetingOverrunNotifiedRef.current = reminderKey
+    sendMeetingOverrunNotification(runningActivity.title, overrunBucket * 5).catch(error => {
+      console.error('Could not send meeting overrun reminder:', error)
+    })
+  }, [elapsedTime, isTimerRunning, runningActivity])
 
   // Load running activity on mount and sync with timer
   useEffect(() => {
@@ -106,6 +142,7 @@ function useTimer() {
             project_id: targetTask.project_id
           })
           if (response.success) {
+            void playSound('start')
             setRunningActivity(response.data)
             setTrackedTask(targetTask)
             setIsTimerRunning(true)

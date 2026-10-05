@@ -5,6 +5,7 @@ import {
   updateProject as updateProjectService,
   deleteProject as deleteProjectService
 } from '../services/projectService'
+import { playSound } from '../services/soundService'
 
 function useProjects() {
   const [projects, setProjects] = useState([])
@@ -26,6 +27,7 @@ function useProjects() {
   const handleCreateProject = async (payload) => {
     const response = await createProjectService(payload)
     if (response.success) {
+      void playSound('delete')
       await loadProjects()
     } else {
       setError(response.error)

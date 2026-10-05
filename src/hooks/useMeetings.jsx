@@ -6,6 +6,7 @@ import {
   updateMeeting as updateMeetingService,
   deleteMeeting as deleteMeetingService
 } from '../services/meetingService'
+import { playSound } from '../services/soundService'
 
 function useMeetings() {
   const [meetings, setMeetings] = useState([])
@@ -37,6 +38,7 @@ function useMeetings() {
   const handleCreateMeeting = async (payload) => {
     const response = await createMeetingService(payload)
     if (response.success) {
+      void playSound('delete')
       await loadMeetings()
     } else {
       setError(response.error)

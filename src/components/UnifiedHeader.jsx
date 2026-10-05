@@ -1,9 +1,24 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { CalendarDays, CheckSquare, ChevronDown, Clock3, FileText, FolderKanban, Loader2, Minus, Pause, Play, RotateCcw, Search, Square, X, XCircle, ListTodo } from 'lucide-react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { BarChart3, CalendarDays, CheckSquare, ChevronDown, Clock3, FileText, FolderKanban, Grid2X2, Home, Loader2, Minus, MoreVertical, Pause, Play, Plus, RotateCcw, Search, Settings, Square, Users, X, XCircle, ListTodo } from 'lucide-react'
 import { getActivities } from '../services/api'
 
+const pageTabs = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'meetings', label: 'Meetings', icon: Users },
+  { id: 'notes', label: 'Pages', icon: FileText },
+  { id: 'activities', label: 'Analytics', icon: BarChart3 },
+  { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'apps', label: 'Apps', icon: Grid2X2 },
+]
+
+const primaryPageTabs = pageTabs.slice(0, 4)
+const overflowPageTabs = pageTabs.slice(4)
+
 const UnifiedHeader = ({
-  pageTitle,
+  activePage,
+  onPageSelect,
   searchQuery,
   setSearchQuery,
   isTimerOpen,
@@ -29,11 +44,12 @@ const UnifiedHeader = ({
   onOpenSearchTask,
   onOpenSearchPage,
   onOpenSearchProject,
-  onOpenSearchMeeting
+  onOpenSearchMeeting,
+  onCreateTask,
+  onCreatePage
 }) => {
   const [isSearchFocused, setIsSearchFocused] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const [isPageMenuOpen, setIsPageMenuOpen] = useState(false)
   const headerRef = useRef(null)
   const [showTaskDropdown, setShowTaskDropdown] = useState(false)
   const [recentTaskIds, setRecentTaskIds] = useState([])
@@ -42,6 +58,7 @@ const UnifiedHeader = ({
   const [showCompletedSearchResults, setShowCompletedSearchResults] = useState(() => localStorage.getItem('search.showCompleted') === 'true')
   const searchInputRef = useRef(null)
   const searchContainerRef = useRef(null)
+  const pageMenuRef = useRef(null)
   const normalizedSearchQuery = searchQuery.trim().toLowerCase()
   const taskSearchResults = useMemo(() => {
     if (!normalizedSearchQuery) return []
@@ -118,6 +135,7 @@ const UnifiedHeader = ({
 
   useEffect(() => {
     if (!isSearchFocused) return undefined
+    requestAnimationFrame(() => searchInputRef.current?.focus())
     const closeSearch = event => {
       if (!searchContainerRef.current?.contains(event.target)) setIsSearchFocused(false)
     }
@@ -125,45 +143,24 @@ const UnifiedHeader = ({
     return () => document.removeEventListener('mousedown', closeSearch)
   }, [isSearchFocused])
 
-  // Custom drag handling - only drag when holding and moving
-  const handleMouseDown = (e) => {
-    if (e.button === 0 && !e.target.closest('[data-tauri-drag-region="false"]')) { // Left click and not on interactive elements
-      e.preventDefault()
-      setIsDragging(true)
-      setDragStart({ x: e.clientX, y: e.clientY })
-    }
-  }
-
-  const handleMouseMove = (e) => {
-    if (isDragging) {
-      const deltaX = Math.abs(e.clientX - dragStart.x)
-      const deltaY = Math.abs(e.clientY - dragStart.y)
-      
-      // Only start dragging if moved more than 5px (to avoid accidental drags)
-      if (deltaX > 5 || deltaY > 5) {
-        import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
-          getCurrentWindow().startDragging()
-        }).catch(console.error)
-        setIsDragging(false) // Stop tracking after starting drag
-      }
-    }
-  }
-
-  const handleMouseUp = () => {
-    setIsDragging(false)
-  }
-
   useEffect(() => {
-    if (isDragging) {
-      document.addEventListener('mousemove', handleMouseMove)
-      document.addEventListener('mouseup', handleMouseUp)
-      
-      return () => {
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
-      }
+    if (!isPageMenuOpen) return undefined
+    const closePageMenu = event => {
+      if (!pageMenuRef.current?.contains(event.target)) setIsPageMenuOpen(false)
     }
-  }, [isDragging, dragStart])
+    document.addEventListener('mousedown', closePageMenu)
+    return () => document.removeEventListener('mousedown', closePageMenu)
+  }, [isPageMenuOpen])
+
+  const isDragSurface = event => !event.target.closest('[data-tauri-drag-region="false"], button, a, input, select, textarea, [role="button"]')
+  const handleHeaderMouseDown = event => {
+    if (event.button !== 0 || event.detail > 1 || !isDragSurface(event)) return
+    getCurrentWindow().startDragging().catch(error => console.error('Failed to drag window:', error))
+  }
+  const handleHeaderDoubleClick = event => {
+    if (!isDragSurface(event)) return
+    getCurrentWindow().toggleMaximize().catch(error => console.error('Failed to toggle maximize:', error))
+  }
 
   // Keyboard shortcut for search
   useEffect(() => {
@@ -187,108 +184,94 @@ const UnifiedHeader = ({
 
   // Window control functions
   const handleMinimize = async () => {
-    console.log('Minimize clicked')
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window')
-      const window = getCurrentWindow()
-      await window.minimize()
+      await getCurrentWindow().minimize()
     } catch (error) {
       console.error('Failed to minimize:', error)
     }
   }
 
   const handleMaximize = async () => {
-    console.log('Maximize clicked')
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window')
-      const window = getCurrentWindow()
-      await window.toggleMaximize()
+      await getCurrentWindow().toggleMaximize()
     } catch (error) {
       console.error('Failed to maximize:', error)
     }
   }
 
   const handleClose = async () => {
-    console.log('Close clicked')
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window')
-      const window = getCurrentWindow()
-      await window.close()
+      await getCurrentWindow().close()
     } catch (error) {
       console.error('Failed to close:', error)
     }
   }
 
+  const isOverflowPageActive = overflowPageTabs.some(tab => tab.id === activePage)
+  const headerBackgroundClass = 'bg-accent-100 dark:bg-accent-950'
+
   return (
-    <div className="sticky top-0 z-50 border-b border-slate-200 bg-white">
+    <div className={`sticky top-0 z-50 ${headerBackgroundClass}`}>
       <div 
         ref={headerRef}
-        className="flex h-14 items-center justify-between select-none"
-        onMouseDown={handleMouseDown}
+        className="flex h-12 items-end justify-between border-b border-accent-200/90 select-none dark:border-accent-800/80"
+        onMouseDown={handleHeaderMouseDown}
+        onDoubleClick={handleHeaderDoubleClick}
       >
 
-        {/* Left - Current page */}
-        <div className="flex h-14 flex-none items-center" data-tauri-drag-region="false">
-          <div className="flex h-14 w-16 flex-none items-center justify-center bg-slate-900">
-            <CheckSquare className="h-6 w-6 text-accent-text" strokeWidth={1.8} aria-hidden="true" />
+        {/* Left - Page navigation */}
+        <div className="flex h-full flex-none items-end" data-tauri-drag-region="false">
+          <div className="group/create relative mb-1 ml-3 flex-none">
+            <button type="button" className="grid h-9 w-9 place-items-center rounded-lg bg-accent-solid text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus focus-visible:ring-offset-1" title="Create" aria-label="Open create menu" aria-haspopup="menu">
+              <Plus className="h-4 w-4 transition-transform duration-200 group-hover/create:rotate-45 group-focus-within/create:rotate-45" strokeWidth={2.5} />
+            </button>
+            <div className="invisible absolute left-0 top-full z-[110] w-40 pt-2 opacity-0 transition-[opacity,visibility] duration-150 group-hover/create:visible group-hover/create:opacity-100 group-focus-within/create:visible group-focus-within/create:opacity-100">
+              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Create new">
+                <button type="button" role="menuitem" onClick={onCreateTask} className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text focus:bg-accent-surface focus:text-accent-text focus:outline-none"><CheckSquare className="h-4 w-4" />New task</button>
+                <button type="button" role="menuitem" onClick={onCreatePage} className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text focus:bg-accent-surface focus:text-accent-text focus:outline-none"><FileText className="h-4 w-4" />New page</button>
+              </div>
+            </div>
           </div>
-          <div className="flex h-10 min-w-[180px] items-center px-4">
-            <span className="whitespace-nowrap text-lg font-semibold leading-6 text-slate-800">{pageTitle}</span>
-          </div>
+          <nav className="relative ml-1 flex h-10 w-[400px] items-end gap-1 px-1 xl:w-[440px]" aria-label="Page navigation">
+            {primaryPageTabs.map(tab => {
+              const Icon = tab.icon
+              const isActive = tab.id === activePage
+              return <button key={tab.id} type="button" onClick={() => onPageSelect?.(tab.id)} className={`relative z-10 flex h-10 min-w-0 flex-1 items-center justify-center rounded-t-lg border px-2 text-[13px] font-semibold transition-all ${isActive ? 'border-slate-200 border-b-white bg-white text-accent-text shadow-[0_-2px_8px_rgba(15,23,42,0.04)] after:absolute after:-bottom-[2px] after:left-0 after:right-0 after:h-[3px] after:bg-white after:content-[\'\'] dark:border-slate-700 dark:border-b-slate-900 dark:bg-slate-900 dark:after:bg-slate-900' : 'border-transparent text-slate-500 hover:bg-white/50 hover:text-slate-800'}`} title={tab.label} aria-label={tab.label} aria-current={isActive ? 'page' : undefined}><span className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-1 pt-0.5 ${isActive ? 'border-accent-solid' : 'border-transparent'}`}><Icon className="h-4 w-4 flex-none" />{tab.label}</span></button>
+            })}
+          </nav>
         </div>
 
-        {/* Center - Search Bar */}
-        <div className="flex-1 flex items-center justify-center px-4" data-tauri-drag-region="false">
-          <div ref={searchContainerRef} className="relative w-full max-w-lg">
-            <div className={`
-              flex items-center gap-3 rounded-full
-              h-9 bg-slate-50 border border-slate-200 px-3
-                hover:bg-white hover:border-accent-border
-                focus-within:bg-white focus-within:border-accent-focus focus-within:ring-2 focus-within:ring-accent-focus/30
-              transition-all duration-200
-                ${isSearchFocused ? 'bg-white border-accent-focus ring-2 ring-accent-focus/30' : ''}
-            `}>
-              <Search className={`h-4 w-4 flex-shrink-0 transition-colors ${isSearchFocused ? 'text-accent-text' : 'text-slate-400'}`} />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                placeholder="Search tasks, projects, pages, and meetings"
-                className="
-                  flex-1 bg-transparent text-sm text-slate-800
-                  placeholder:text-slate-400 focus:outline-none
-                "
-                data-tauri-drag-region="false"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                  title="Clear search"
-                >
-                  <XCircle className="w-4 h-4" />
-                </button>
-              )}
-              <span className="cursor-default rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Alt+F</span>
-            </div>
+        {/* Center - Compact global search */}
+        <div className="flex h-full flex-1 items-end justify-end px-3 pb-1">
+          <div ref={searchContainerRef} data-tauri-drag-region="false" className="relative w-9 flex-none">
+            <button
+              type="button"
+              onClick={() => setIsSearchFocused(current => !current)}
+              className={`grid h-9 w-9 place-items-center rounded-lg border bg-white transition-colors ${isSearchFocused ? 'border-accent-border text-accent-text' : 'border-slate-200 text-slate-600 hover:border-accent-border hover:bg-slate-50 hover:text-accent-text'}`}
+              title="Search workspace (Alt+F)"
+              aria-label="Search workspace"
+              aria-expanded={isSearchFocused}
+              aria-haspopup="dialog"
+            >
+              <Search className="h-4 w-4" />
+            </button>
             {isSearchFocused && (
-              <div className="absolute left-0 right-0 z-[70] mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
-                <div className="border-b border-slate-100 px-4 py-3">
-                  <p className="text-xs font-semibold text-slate-700">Global search</p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">Search across your workspace from one place.</p>
+              <div role="dialog" aria-label="Workspace search" className="absolute right-0 z-[70] mt-2 w-[460px] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
+                <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5">
+                  <Search className="h-4 w-4 flex-none text-slate-400" />
+                  <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search tasks, pages, projects, meetings…" className="h-8 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" autoFocus />
+                  <kbd className="flex-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Alt+F</kbd>
                 </div>
                 {!normalizedSearchQuery ? (
-                  <div className="px-4 py-8 text-center">
-                    <Search className="mx-auto h-6 w-6 text-slate-300" />
-                    <p className="mt-3 text-sm font-medium text-slate-700">Start typing to search</p>
-                    <p className="mt-1 text-xs text-slate-400">Search tasks, pages, projects, and saved meetings.</p>
+                  <div className="px-4 py-6 text-center">
+                    <Search className="mx-auto h-5 w-5 text-slate-300" />
+                    <p className="mt-2 text-xs font-medium text-slate-700">Start typing to search</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Search tasks, pages, projects, and saved meetings.</p>
                   </div>
                 ) : (
-                  <div className="max-h-[420px] overflow-y-auto p-2">
+                  <div className="max-h-[420px] overflow-y-auto p-1.5">
                     <div className="flex items-center justify-between gap-3 px-2 py-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Tasks</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Tasks</span>
                       <div className="flex items-center gap-2">
                         <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-500">
                           <span>Completed</span>
@@ -302,17 +285,17 @@ const UnifiedHeader = ({
                     {taskSearchResults.map(task => {
                       const project = projects.find(item => String(item.id) === String(task.project_id))
                       const status = task.status === 'completed' ? 'Completed' : task.status === 'in_progress' ? 'In progress' : task.status === 'waiting' ? 'Waiting' : 'To do'
-                            return <button key={task.id} type="button" onClick={() => openTaskResult(task)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-accent-surface focus:bg-accent-surface focus:outline-none">
-                              <span className={`grid h-8 w-8 flex-none place-items-center rounded-lg ${task.status === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-accent-text'}`}><ListTodo className="h-4 w-4" /></span>
-                        <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-semibold ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</span><span className="mt-0.5 block truncate text-xs text-slate-400">{status}{project ? ` · ${project.title}` : ''}</span></span>
+                            return <button key={task.id} type="button" onClick={() => openTaskResult(task)} className="group flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent-surface focus:bg-accent-surface focus:outline-none">
+                              <span className={`grid h-7 w-7 flex-none place-items-center rounded-md ${task.status === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-accent-text'}`}><ListTodo className="h-3.5 w-3.5" /></span>
+                        <span className="min-w-0 flex-1"><span className={`block truncate text-xs font-semibold ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</span><span className="mt-0.5 block truncate text-[10px] text-slate-400">{status}{project ? ` · ${project.title}` : ''}</span></span>
                         <span className="flex-none rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-slate-500">{task.priority || 'medium'}</span>
                       </button>
                     })}
 
-                      {pageSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Pages</div>{pageSearchResults.map(page => { const project = projects.find(item => String(item.id) === String(page.project_id)); return <button key={page.id} type="button" onClick={() => openSearchResult(onOpenSearchPage, page)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-accent-surface"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-violet-50 text-violet-600"><FileText className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{page.title}</span><span className="mt-0.5 block truncate text-xs text-slate-400">Page{project ? ` · ${project.title}` : ' · No project'}</span></span></button>})}</div>}
-                      {projectSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Projects</div>{projectSearchResults.map(project => <button key={project.id} type="button" onClick={() => openSearchResult(onOpenSearchProject, project)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-accent-surface"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-sky-50 text-sky-600"><FolderKanban className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{project.title}</span><span className="mt-0.5 block truncate text-xs capitalize text-slate-400">Project · {project.status || 'active'}</span></span></button>)}</div>}
-                      {meetingSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Saved meetings</div>{meetingSearchResults.map(meeting => <button key={meeting.id} type="button" onClick={() => openSearchResult(onOpenSearchMeeting, meeting)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-accent-surface"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-amber-50 text-amber-600"><CalendarDays className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{meeting.title}</span><span className="mt-0.5 block truncate text-xs text-slate-400">{meeting.date}{meeting.start_time ? ` · ${meeting.start_time}` : ''}</span></span></button>)}</div>}
-                    {totalSearchResults === 0 && <div className="px-4 py-8 text-center"><Search className="mx-auto h-6 w-6 text-slate-300" /><p className="mt-3 text-sm font-medium text-slate-700">No workspace matches</p><p className="mt-1 text-xs text-slate-400">Try a different title or task description.</p></div>}
+                      {pageSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Pages</div>{pageSearchResults.map(page => { const project = projects.find(item => String(item.id) === String(page.project_id)); return <button key={page.id} type="button" onClick={() => openSearchResult(onOpenSearchPage, page)} className="group flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent-surface"><span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-violet-50 text-violet-600"><FileText className="h-3.5 w-3.5" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{page.title}</span><span className="mt-0.5 block truncate text-[10px] text-slate-400">Page{project ? ` · ${project.title}` : ' · No project'}</span></span></button>})}</div>}
+                      {projectSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Projects</div>{projectSearchResults.map(project => <button key={project.id} type="button" onClick={() => openSearchResult(onOpenSearchProject, project)} className="group flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent-surface"><span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-sky-50 text-sky-600"><FolderKanban className="h-3.5 w-3.5" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{project.title}</span><span className="mt-0.5 block truncate text-[10px] capitalize text-slate-400">Project · {project.status || 'active'}</span></span></button>)}</div>}
+                      {meetingSearchResults.length > 0 && <div className="mt-1 border-t border-slate-100 pt-1"><div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Saved meetings</div>{meetingSearchResults.map(meeting => <button key={meeting.id} type="button" onClick={() => openSearchResult(onOpenSearchMeeting, meeting)} className="group flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent-surface"><span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-amber-50 text-amber-600"><CalendarDays className="h-3.5 w-3.5" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{meeting.title}</span><span className="mt-0.5 block truncate text-[10px] text-slate-400">{meeting.date}{meeting.start_time ? ` · ${meeting.start_time}` : ''}</span></span></button>)}</div>}
+                    {totalSearchResults === 0 && <div className="px-4 py-6 text-center"><Search className="mx-auto h-5 w-5 text-slate-300" /><p className="mt-2 text-xs font-medium text-slate-700">No workspace matches</p><p className="mt-1 text-[11px] text-slate-400">Try a different title or task description.</p></div>}
                   </div>
                 )}
                 <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] text-slate-400">
@@ -325,11 +308,11 @@ const UnifiedHeader = ({
         </div>
 
         {/* Right - Actions & Controls */}
-        <div className="ml-auto flex items-center gap-3 pr-3" data-tauri-drag-region="false">
+        <div className="ml-auto flex h-full items-end gap-3 pb-1 pr-3" data-tauri-drag-region="false">
 
           {/* Task Timer */}
           <div className="relative" id="timer-dropdown">
-            <div className={`flex h-9 items-center overflow-hidden rounded-full border bg-white transition-colors ${isTimerRunning ? 'border-emerald-200 bg-emerald-50/70' : trackedTask ? 'border-accent-border' : 'border-slate-200'}`}>
+            <div className={`flex h-9 items-center overflow-hidden rounded-lg border bg-white transition-colors ${isTimerRunning ? 'border-emerald-200 bg-emerald-50/70' : trackedTask ? 'border-accent-border' : 'border-slate-200'}`}>
               <button type="button" onClick={() => setIsTimerOpen(!isTimerOpen)} className="flex h-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-50/80" title="Open task timer">
                 <span className={`relative grid h-6 w-6 flex-none place-items-center rounded-full ${isTimerRunning ? 'bg-emerald-100 text-emerald-700' : 'bg-accent-surface text-accent-text'}`}><Clock3 className="h-3.5 w-3.5" />{isTimerRunning && <span className="absolute right-0 top-0 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />}</span>
                 {trackedTask && <span className="max-w-32 truncate text-xs font-semibold text-slate-700">{trackedTask.title}</span>}
@@ -362,23 +345,28 @@ const UnifiedHeader = ({
             )}
           </div>
 
+          <div ref={pageMenuRef} className="relative">
+            <button type="button" onClick={() => setIsPageMenuOpen(open => !open)} className={`grid h-9 w-9 place-items-center rounded-lg border transition-colors ${isOverflowPageActive || isPageMenuOpen ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={isPageMenuOpen}><MoreVertical className="h-4 w-4" /></button>
+            {isPageMenuOpen && <div className="absolute right-0 top-11 z-[100] w-44 overflow-hidden rounded-lg border border-slate-200 bg-white p-1 shadow-xl" role="menu">{overflowPageTabs.map(tab => { const Icon = tab.icon; const isActive = tab.id === activePage; return <button key={tab.id} type="button" role="menuitem" onClick={() => { onPageSelect?.(tab.id); setIsPageMenuOpen(false) }} className={`flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium transition-colors ${isActive ? 'bg-accent-surface text-accent-text' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}><Icon className="h-3.5 w-3.5" />{tab.label}</button> })}<div className="my-1 border-t border-slate-100" /><button type="button" role="menuitem" onClick={() => { onSettingsClick?.(); setIsPageMenuOpen(false) }} className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"><Settings className="h-3.5 w-3.5" />Settings</button></div>}
+          </div>
+
           {/* Window Controls */}
           <div className="ml-2 flex items-center gap-0.5 border-l border-slate-200 pl-2">
             <button
               onClick={handleMinimize}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
             >
               <Minus className="w-4 h-4" />
             </button>
             <button
               onClick={handleMaximize}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
             >
               <Square className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleClose}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
             >
               <X className="w-4 h-4" />
             </button>

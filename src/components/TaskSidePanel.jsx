@@ -42,6 +42,8 @@ function TaskSidePanel({
       setFormData(nextFormData)
       initialFormSnapshotRef.current = JSON.stringify(nextFormData)
       setErrors({})
+      setIsDeleting(false)
+      setIsLoading(false)
       
     }
   }, [panelKey, isOpen, initialProjectId, mode])
@@ -261,6 +263,7 @@ function TaskSidePanel({
       onClose()
     } catch (error) {
       setErrors(previous => ({ ...previous, submit: error.toString() }))
+    } finally {
       setIsDeleting(false)
     }
   }
@@ -310,16 +313,15 @@ function TaskSidePanel({
     <React.Fragment>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[55] bg-slate-950/35 transition-opacity"
+        className="fixed inset-0 z-[55] bg-slate-950/60 transition-opacity"
         onClick={requestClose}
       />
       
-      {/* Wide workspace; height stays unchanged. */}
-      <div className="fixed left-1/2 top-1/2 z-[60] flex h-[min(760px,calc(100vh-32px))] w-[1100px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl animate-scale-in">
-        <div className="flex-shrink-0 border-b border-slate-200 bg-white px-6 py-3">
-          <div className="flex items-start gap-4">
+      <div role="dialog" aria-modal="true" aria-label={mode === 'create' ? 'New task' : 'Edit task'} className="fixed left-1/2 top-1/2 z-[60] flex h-[min(700px,calc(100vh-32px))] w-[900px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl animate-scale-in">
+        <div className="flex-shrink-0 border-b border-slate-200 bg-white px-5 py-3">
+          <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <div className="mb-0.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
                 <span>{mode === 'create' ? 'New task' : 'Task details'}</span>
                 {mode === 'edit' && task?.created_at && <span className="font-normal normal-case tracking-normal text-slate-400">· Created {formatDate(task.created_at)}</span>}
               </div>
@@ -329,18 +331,18 @@ function TaskSidePanel({
                 value={formData.title}
                 onChange={(e) => handleChange('title', e.target.value)}
                 placeholder="Task name"
-                className="w-full border-none bg-transparent text-xl font-semibold tracking-tight text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                className="w-full border-none bg-transparent text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
               />
               {errors.title && <p className="mt-1 text-xs font-medium text-red-500">{errors.title}</p>}
             </div>
-            <button onClick={requestClose} className="grid h-8 w-8 flex-none place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900" aria-label="Close panel" title="Close"><X className="h-4 w-4" /></button>
+            <button onClick={requestClose} className="grid h-8 w-8 flex-none place-items-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900" aria-label="Close panel" title="Close"><X className="h-4 w-4" /></button>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-semibold text-slate-400">Quick set</span>
-            <button type="button" onClick={() => handleChange('scheduled_date', toDateInput(todayDate))} className="h-7 rounded-full border border-accent-border bg-accent-surface px-2.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover">Today</button>
-            <button type="button" onClick={() => handleChange('scheduled_date', toDateInput(tomorrowDate))} className="h-7 rounded-full border border-accent-border bg-accent-surface px-2.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover">Tomorrow</button>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Quick set</span>
+            <button type="button" onClick={() => handleChange('scheduled_date', toDateInput(todayDate))} className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50">Today</button>
+            <button type="button" onClick={() => handleChange('scheduled_date', toDateInput(tomorrowDate))} className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50">Tomorrow</button>
             {quickProjects.map(project => (
-              <button key={project.id} type="button" onClick={() => handleProjectChange(project.id)} className={`h-7 max-w-[160px] truncate rounded-full border px-2.5 text-xs font-semibold transition-colors ${formData.project_id === project.id ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`} title={project.title}>
+              <button key={project.id} type="button" onClick={() => handleProjectChange(project.id)} className={`h-7 max-w-[160px] truncate rounded-lg border px-2.5 text-xs font-medium transition-colors ${formData.project_id === project.id ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`} title={project.title}>
                 {project.title}
               </button>
             ))}
@@ -349,13 +351,13 @@ function TaskSidePanel({
 
         {/* Content */}
         <div className="min-h-0 flex-1 overflow-hidden">
-          <div className="flex h-full min-h-0 gap-0 px-6 py-4">
+          <div className="flex h-full min-h-0 gap-0">
 {/* Left Column - Task Details */}
-<div className="flex min-h-0 w-[58%] min-w-0 flex-col pr-6">
+<div className="flex min-h-0 w-[56%] min-w-0 flex-col p-5">
   {/* Description */}
   <div className="flex min-h-0 flex-1 flex-col">
-        <div className="relative min-h-[220px] w-full flex-1 overflow-hidden rounded-xl border border-slate-200 bg-[#fffefa] focus-within:border-accent-focus focus-within:ring-2 focus-within:ring-accent-focus/30">
-      {descriptionIsEmpty && <span className="pointer-events-none absolute left-6 top-5 z-10 text-sm font-medium text-slate-400">Description</span>}
+        <div className="relative min-h-[220px] w-full flex-1 overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-accent-focus focus-within:ring-2 focus-within:ring-accent-focus/20">
+      {descriptionIsEmpty && <span className="pointer-events-none absolute left-5 top-4 z-10 text-xs text-slate-400">Description</span>}
       <TipTapEditor
         content={formData.description}
         onChange={(content) => handleChange('description', content)}
@@ -369,17 +371,17 @@ function TaskSidePanel({
 </div>
 
             {/* Right Column - Properties */}
-            <div className="no-scrollbar min-h-0 w-[42%] min-w-0 space-y-1 overflow-y-auto border-l border-slate-200 pl-6 pr-1">
-              <div className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Properties</div>
+            <div className="no-scrollbar min-h-0 w-[44%] min-w-0 overflow-y-auto border-l border-slate-200">
+              <div className="flex h-10 items-center border-b border-slate-200 px-4 text-[10px] font-bold uppercase tracking-wide text-slate-400">Details</div>
 
               {/* Status */}
-              <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                 <div className="text-xs font-semibold text-slate-500">Status</div>
                 <div className="relative dropdown-container">
                   <Dropdown
                     trigger={
                       <button
-                        className={`flex h-7 w-full items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition-colors ${getStatusColor(formData.status)}`}
+                        className={`flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${getStatusColor(formData.status)}`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${
                           formData.status === 'todo' ? 'bg-blue-500' :
@@ -404,7 +406,7 @@ function TaskSidePanel({
                         onClick={() => {
                           handleChange('status', status.value)
                         }}
-                                  className={`w-full flex items-center gap-2 px-2 py-1.5 text-sm transition-colors ${formData.status === status.value ? 'bg-accent-surface text-accent-text' : 'text-slate-700 hover:bg-slate-50'}`}
+                                  className={`flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-xs transition-colors ${formData.status === status.value ? 'bg-accent-surface text-accent-text' : 'text-slate-700 hover:bg-slate-50'}`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${status.color}`}></span>
                         <span>{status.label}</span>
@@ -415,7 +417,7 @@ function TaskSidePanel({
               </div>
 
               {/* Priority */}
-              <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                 <div className="text-xs font-semibold text-slate-500">Priority</div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
@@ -426,7 +428,7 @@ function TaskSidePanel({
                     <button
                       key={priority.value}
                       onClick={() => handleChange('priority', priority.value)}
-                      className={`flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ${
+                      className={`flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors ${
                         formData.priority === priority.value
                           ? getPriorityColor(priority.value)
                           : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-100'
@@ -440,13 +442,13 @@ function TaskSidePanel({
               </div>
 
               {/* Project */}
-              <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                 <div className="text-xs font-semibold text-slate-500">Project</div>
                 <div className="relative dropdown-container">
                   <Dropdown
                     trigger={
                       <button
-                        className="flex h-7 w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+                        className="flex h-8 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
                         {selectedProject ? selectedProject.title : 'No Project'}
@@ -459,7 +461,7 @@ function TaskSidePanel({
                       onClick={() => {
                         handleProjectChange(null)
                       }}
-                      className={`w-full text-left px-2 py-1.5 text-sm ${
+                      className={`min-h-8 w-full px-2 py-1.5 text-left text-xs ${
                                   !formData.project_id ? 'bg-accent-surface text-accent-text' : 'text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -471,7 +473,7 @@ function TaskSidePanel({
                         onClick={() => {
                           handleProjectChange(project.id)
                         }}
-                        className={`w-full text-left px-2 py-1.5 text-sm ${
+                        className={`min-h-8 w-full px-2 py-1.5 text-left text-xs ${
                                       formData.project_id === project.id ? 'bg-accent-surface text-accent-text' : 'text-slate-700 hover:bg-slate-50'
                         }`}
                       >
@@ -483,10 +485,10 @@ function TaskSidePanel({
               </div>
 
               {/* Linked pages */}
-              <div className="grid min-h-10 grid-cols-[112px_1fr] items-start gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div className="grid min-h-11 grid-cols-[92px_1fr] items-start gap-2 border-b border-slate-200 px-4 py-1.5">
                 <div className="pt-1.5 text-xs font-semibold text-slate-500">Pages</div>
                 <div className="min-w-0">
-                      <button type="button" onClick={() => setShowPagePicker(value => !value)} aria-expanded={showPagePicker} className="flex h-7 w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-left text-xs font-semibold text-slate-600 transition-colors hover:border-accent-border hover:bg-accent-surface">
+                      <button type="button" onClick={() => setShowPagePicker(value => !value)} aria-expanded={showPagePicker} className="flex h-8 w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-medium text-slate-600 transition-colors hover:border-accent-border hover:bg-accent-surface">
                         <Link2 className="h-3.5 w-3.5 flex-none text-accent-text" />
                     <span className="truncate">{pagesLoading ? 'Loading pages…' : linkedPages.length === 1 ? linkedPages[0].title : linkedPages.length ? `${linkedPages.length} linked pages` : 'Link a page'}</span>
                   </button>
@@ -504,20 +506,20 @@ function TaskSidePanel({
               </div>
 
               {/* Deadline */}
-              <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                 <div className="text-xs font-semibold text-slate-500" title="The final deadline for completing this task">Deadline</div>
-                <DatePickerField value={formData.due_date} onChange={date => handleChange('due_date', date)} placeholder="Not set" ariaLabel="Select task deadline" compact className="w-full" />
+                <DatePickerField value={formData.due_date} onChange={date => handleChange('due_date', date)} placeholder="Not set" ariaLabel="Select task deadline" compact className="!h-8 !rounded-lg w-full" />
               </div>
 
               {/* Schedule with recurrence */}
-              <div className="grid grid-cols-[112px_1fr] items-start gap-3 border-b border-slate-200 px-1 py-2">
+              <div className="grid grid-cols-[92px_1fr] items-start gap-2 border-b border-slate-200 px-4 py-2">
                 <div className="pt-1.5 text-xs font-semibold text-slate-500" title="When you plan to work on this task">Schedule</div>
                 <div className="space-y-2">
-                  <DatePickerField value={formData.scheduled_date} onChange={date => handleChange('scheduled_date', date)} placeholder="Not set" ariaLabel="Select task schedule date" compact className="w-full" />
+                  <DatePickerField value={formData.scheduled_date} onChange={date => handleChange('scheduled_date', date)} placeholder="Not set" ariaLabel="Select task schedule date" compact className="!h-8 !rounded-lg w-full" />
 
                   {/* Recurring Toggle & Options */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5">
+                    <div className="flex items-center justify-between gap-2 py-1">
                       <div className="text-xs font-semibold text-slate-500">Repeat</div>
                       <button
                         onClick={() => {
@@ -546,7 +548,7 @@ function TaskSidePanel({
                         <Dropdown
                           trigger={
                             <button
-                                  className="flex h-7 w-full items-center gap-2 rounded-full border border-accent-border bg-accent-surface px-2.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover"
+                                  className="flex h-8 w-full items-center gap-2 rounded-lg border border-accent-border bg-accent-surface px-2.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-surface-hover"
                             >
                                   <span className="h-1.5 w-1.5 rounded-full bg-accent-solid"></span>
                               {formData.recurrence_type ? formData.recurrence_type.charAt(0).toUpperCase() + formData.recurrence_type.slice(1).replace('_', ' ') : 'Pattern'}
@@ -567,7 +569,7 @@ function TaskSidePanel({
                               onClick={() => {
                                 handleChange('recurrence_type', option.value)
                               }}
-                              className={`w-full text-left px-2 py-1.5 text-sm hover:bg-gray-100 ${
+                              className={`min-h-8 w-full px-2 py-1.5 text-left text-xs hover:bg-gray-100 ${
                                 formData.recurrence_type === option.value ? 'bg-gray-200 text-gray-900' : 'text-gray-900'
                               }`}
                             >
@@ -582,8 +584,8 @@ function TaskSidePanel({
               </div>
 
               {/* Time Tracking */}
-              <div className="space-y-1">
-                <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 border-b border-slate-200 px-1 py-1.5">
+              <div>
+                <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                   <div className="text-xs font-semibold text-slate-500">Estimated time</div>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -595,14 +597,14 @@ function TaskSidePanel({
                       }}
                       placeholder="0"
                       min="0"
-                                          className="h-7 w-16 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30"
+                                          className="h-8 w-16 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30"
                     />
                     <span className="text-xs text-slate-500">minutes</span>
                   </div>
                 </div>
                 
                 {mode === 'edit' && (
-                  <div className="grid min-h-10 grid-cols-[112px_1fr] items-center gap-3 px-1 py-1.5">
+                  <div className="grid min-h-11 grid-cols-[92px_1fr] items-center gap-2 border-b border-slate-200 px-4 py-1.5">
                     <div className="text-xs font-semibold text-slate-500">Actual time</div>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -614,7 +616,7 @@ function TaskSidePanel({
                         }}
                         placeholder="0"
                         min="0"
-                                          className="h-7 w-16 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30"
+                                          className="h-8 w-16 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 outline-none focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30"
                       />
                       <span className="text-xs text-slate-500">minutes</span>
                     </div>
@@ -626,7 +628,7 @@ function TaskSidePanel({
         </div>
 
         {/* Actions */}
-        <div className="flex-shrink-0 border-t border-slate-200 bg-white px-6 py-3">
+        <div className="flex-shrink-0 border-t border-slate-200 bg-white px-5 py-3">
           {errors.submit && <p className="mb-2 text-right text-xs font-medium text-red-600">{errors.submit}</p>}
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -635,7 +637,7 @@ function TaskSidePanel({
                   type="button"
                   onClick={handleDelete}
                   disabled={isLoading || isDeleting}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {isDeleting ? 'Deleting…' : 'Delete'}
@@ -648,7 +650,7 @@ function TaskSidePanel({
                 type="button"
                 onClick={requestClose}
                 disabled={isLoading || isDeleting}
-                className="h-9 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -656,7 +658,7 @@ function TaskSidePanel({
                 type="button"
                 onClick={handleSubmit}
                 disabled={!canSave}
-              className="inline-flex h-9 min-w-[124px] items-center justify-center gap-1.5 rounded-full border border-accent-solid bg-accent-solid px-4 text-xs font-semibold text-accent-foreground transition-colors hover:border-accent-solid-hover hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-200 disabled:text-slate-400"
+              className="inline-flex h-8 min-w-[112px] items-center justify-center gap-1.5 rounded-lg border border-accent-solid bg-accent-solid px-3 text-xs font-semibold text-accent-foreground transition-colors hover:border-accent-solid-hover hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-200 disabled:text-slate-400"
                 title="Save task (Ctrl+Enter)"
               >
                 {isLoading ? (

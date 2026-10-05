@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { Zap } from 'lucide-react'
 import { getCurrentDateTime } from './utils/helpers'
 import useTimer from './hooks/useTimer'
 import useTheme from './hooks/useTheme'
@@ -7,7 +8,6 @@ import useTasks from './hooks/useTasks'
 import useProjects from './hooks/useProjects'
 import usePages from './hooks/usePages'
 import useMeetings from './hooks/useMeetings'
-import Sidebar from './components/Sidebar'
 import UnifiedHeader from './components/UnifiedHeader'
 import SettingsModal from './components/SettingsModal'
 import TaskSidePanel from './components/TaskSidePanel'
@@ -21,6 +21,7 @@ import NotesPage from './pages/NotesPage'
 import CreateNoteModal from './components/CreateNoteModal'
 import AppsPage from './pages/AppsPage'
 import ActivitiesPage from './pages/ActivitiesPage'
+import ProcrastinationBuster from './components/ProcrastinationBuster'
 import { startNotificationScheduler } from './services/notificationService'
 import { startBackupScheduler } from './services/backupService'
 import './App.css'
@@ -29,17 +30,7 @@ function App() {
   const [activeItem, setActiveItem] = useState('home')
   const [pageToOpen, setPageToOpen] = useState(null)
   const [meetingToOpen, setMeetingToOpen] = useState(null)
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const pageTitle = {
-    home: 'Home',
-    tasks: 'My Task',
-    notes: 'Pages',
-    meetings: 'Meetings',
-    activities: 'Analytics',
-    projects: 'Projects',
-    apps: 'Apps'
-  }[activeItem] || 'Home'
-  
+  const [isProcrastinationBusterOpen, setIsProcrastinationBusterOpen] = useState(false)
   // Use hooks
   const { theme, setTheme, font, setFont, accent, setAccent } = useTheme()
   const {
@@ -160,6 +151,8 @@ function App() {
             }}
             onActivityStopped={syncActivityStopped}
             runningActivity={runningActivity}
+            trackedTask={trackedTask}
+            onSetFocusTask={setTrackedTask}
             onOpenPage={page => { setPageToOpen(page); setActiveItem('notes') }}
             onOpenPages={() => setActiveItem('notes')}
             onOpenTasks={() => setActiveItem('tasks')}
@@ -209,7 +202,11 @@ function App() {
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-gray-800">
       {/* Unified Header - Fixed */}
       <UnifiedHeader
-        pageTitle={pageTitle}
+        activePage={activeItem}
+        onPageSelect={setActiveItem}
+        onCreateTask={() => openTaskModal()}
+        onCreatePage={openNoteModal}
+        onSettingsClick={openSettings}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         isTimerOpen={isTimerOpen}
@@ -254,22 +251,24 @@ function App() {
       />
       
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar - Fixed */}
-        <Sidebar
-          activeItem={activeItem}
-          onItemSelect={setActiveItem}
-          isCollapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          onAddTask={openTaskModal}
-          onAddProject={openProjectModal}
-          onSettingsClick={openSettings}
-        />
-
         {/* Main Content - Scrollable */}
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
           {renderContent()}
         </main>
       </div>
+
+      {!isProcrastinationBusterOpen && <button
+        type="button"
+        onClick={() => {
+          setIsTimerOpen(false)
+          setIsProcrastinationBusterOpen(true)
+        }}
+        className="group fixed bottom-6 right-6 z-[190] grid h-12 w-12 place-items-center rounded-full border border-indigo-300 bg-indigo-600 text-white shadow-[0_8px_24px_rgba(79,70,229,0.32)] transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-[0_12px_28px_rgba(79,70,229,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+        title="Help me get started"
+        aria-label="Open procrastination buster"
+      >
+        <Zap className="h-4 w-4 transition-transform group-hover:scale-110 group-hover:rotate-6" />
+      </button>}
 
       {/* 🔧 Settings Modal */}
       <SettingsModal
@@ -295,9 +294,9 @@ function App() {
         mode={taskModalMode}
         projects={projects}
         onDelete={async (taskId) => {
-          await deleteTask(taskId)
-          // Trigger refresh for TasksPage
-          setTaskRefreshTrigger(prev => prev + 1)
+          const response = await deleteTask(taskId)
+          if (response.success) setTaskRefreshTrigger(prev => prev + 1)
+          return response
         }}
       />
 
@@ -327,6 +326,15 @@ function App() {
           // Optional: Refresh notes list if on notes page
           // or show a success notification
         }}
+      />
+
+      <ProcrastinationBuster
+        isOpen={isProcrastinationBusterOpen}
+        onClose={() => setIsProcrastinationBusterOpen(false)}
+        tasks={tasks}
+        projects={projects}
+        trackedTask={trackedTask}
+        onStart={startTimer}
       />
 
     </div>

@@ -197,13 +197,13 @@ function QuickAddTask({ onCreateTask, isExpanded, setIsExpanded, onTaskCreated }
                 {getSelectedProject() ? getSelectedProject().title : 'No Project'}
               </button>
               {dropdownRef.isOpen && (
-                <div className="absolute bottom-full left-0 mb-1 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 py-2 min-w-[200px] overflow-hidden">
+                <div className="absolute bottom-full left-0 z-50 mb-1 min-w-[200px] overflow-hidden rounded-lg border border-gray-200 bg-white p-1 shadow-xl">
                   <button
                     onClick={() => {
                       setProjectId(null)
                       dropdownRef.setIsOpen(false)
                     }}
-                    className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
+                    className={`min-h-8 w-full rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-gray-100 ${
                       !projectId ? 'bg-gray-200 text-gray-900' : 'text-gray-700'
                     }`}
                   >
@@ -216,7 +216,7 @@ function QuickAddTask({ onCreateTask, isExpanded, setIsExpanded, onTaskCreated }
                         setProjectId(project.id)
                         dropdownRef.setIsOpen(false)
                       }}
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
+                      className={`min-h-8 w-full rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-gray-100 ${
                         projectId === project.id ? 'bg-gray-200 text-gray-900' : 'text-gray-700'
                       }`}
                     >

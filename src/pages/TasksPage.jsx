@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
-import { AlertCircle, ChevronDown, List, LayoutGrid, Filter, ArrowUpDown, Plus, Play, CheckCircle, Calendar, Trash2, Square, Loader2, Inbox, RefreshCw, Search, X, Layers3 } from 'lucide-react'
+import { AlertCircle, ChevronDown, List, LayoutGrid, Filter, ArrowUpDown, Plus, Play, Check, CheckCircle, Calendar, Trash2, Square, Loader2, Inbox, RefreshCw, Search, X, Layers3 } from 'lucide-react'
 import { BoardView } from '../components/BoardView'
 import ConfirmModal from '../components/ConfirmModal'
-import TaskListView from '../components/TaskListView'
+import TaskListView, { QuickAddRow } from '../components/TaskListView'
 import DatePickerField from '../components/DatePickerField'
 import useTasks from '../hooks/useTasks'
 import useProjects from '../hooks/useProjects'
 import useClickOutside from '../hooks/useClickOutside'
 import { startActivity, stopCurrentActivity } from '../services/activityService'
+import { playSound } from '../services/soundService'
 import { getRunningActivity } from '../services/api'
 import { formatDate, getPriorityBgColor, isOverdue } from '../utils/helpers'
 import { groupCompletedTasks } from '../utils/taskGrouping'
@@ -156,6 +157,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
         project_id: task.project_id
       })
       if (response.success) {
+        void playSound('start')
         if (propRunningActivity === undefined) {
           await loadRunningActivity()
         }
@@ -492,8 +494,6 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
     ...(showDone ? oneTimeTasks : [])
   ]
 
-  // Add state for projects dropdown
-  const projectsDropdown = useClickOutside()
   const orderedProjects = [...projects]
     .filter(project => project.title.toLowerCase().includes(projectSearch.trim().toLowerCase()))
     .sort((a, b) => {
@@ -529,144 +529,59 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col bg-white">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
-      {/* Top Controls Section - Fixed */}
-      <div className="relative z-30 flex-shrink-0 overflow-visible border-b border-slate-200 bg-white p-3">
-        <div className="flex flex-wrap items-center justify-start gap-2">
-          <div className="contents">
-            <div
-              className="relative order-last ml-auto flex h-10 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-0.5"
-              role="group"
-              aria-label="Task view"
-            >
-              <span
-          className={`pointer-events-none absolute inset-y-0.5 left-0.5 w-24 rounded-full border border-accent-border bg-accent-muted transition-transform duration-300 ease-out ${viewMode === 'list' ? 'translate-x-[100px]' : 'translate-x-0'}`}
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={() => setViewMode('board')}
-                aria-pressed={viewMode === 'board'}
-                className={`relative z-10 flex h-9 w-24 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-300 ${
-                  viewMode === 'board'
-                  ? 'text-accent-text'
-                    : 'text-slate-700 hover:text-slate-900'
-                }`}
-                title="Board View"
-              >
-                <LayoutGrid className="h-4 w-4" />
-                <span>Board</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                aria-pressed={viewMode === 'list'}
-                className={`relative z-10 flex h-9 w-24 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-300 ${
-                  viewMode === 'list'
-                  ? 'text-accent-text'
-                    : 'text-slate-700 hover:text-slate-900'
-                }`}
-                title="List View"
-              >
-                <List className="h-4 w-4" />
-                <span>List</span>
-              </button>
-            </div>
-
-            <div
-              ref={projectsDropdown.ref}
-              className="relative z-40"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  const nextOpen = !projectsDropdown.isOpen
-                  projectsDropdown.setIsOpen(nextOpen)
-                  if (nextOpen) setProjectSearch('')
-                }}
-              className={`inline-flex h-9 min-w-[180px] max-w-[240px] items-center justify-between gap-2 rounded-full border px-3 text-sm font-medium transition-colors ${projectsDropdown.isOpen || selectedProjects.length > 0 ? 'border-accent-focus bg-accent-surface text-accent-text' : 'border-slate-200 bg-white text-slate-700 hover:border-accent-border hover:bg-accent-surface/50'}`}
-                aria-expanded={projectsDropdown.isOpen}
-                aria-haspopup="listbox"
-              >
-                <span className="truncate text-left">
-                  {selectedProjects.length === 0
-                    ? 'All projects'
-                    : selectedProjects.length === 1
-                    ? projects.find(p => p.id === selectedProjects[0])?.title || 'Project'
-                    : `${selectedProjects.length} projects`}
-                </span>
-                <ChevronDown className={`h-4 w-4 flex-none transition-transform duration-200 ${projectsDropdown.isOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {projectsDropdown.isOpen && (
-                <div
-                  className="absolute left-0 top-full z-20 mt-2 w-72 rounded-xl border border-slate-200 bg-white shadow-md"
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <div className="p-3">
-                    <div className="mb-3 flex items-center justify-between gap-3 px-1">
-                      <span className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Select projects</span>
-                      {selectedProjects.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProjects([])}
-                    className="text-xs font-semibold text-accent-text hover:text-accent-solid-hover"
-                        >
-                          Clear selection
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="relative mb-2">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                      <input
-                        type="search"
-                        value={projectSearch}
-                        onChange={(event) => setProjectSearch(event.target.value)}
-                        placeholder="Search projects"
-                  className="h-9 w-full rounded-full border border-gray-200 bg-gray-50 pl-9 pr-3 text-sm text-gray-800 outline-none transition-colors placeholder:text-gray-400 focus:border-accent-focus focus:bg-white focus:ring-2 focus:ring-accent-focus/30"
-                        autoFocus
-                      />
-                    </div>
-
-                    <div className="max-h-64 space-y-1 overflow-auto">
-                      {orderedProjects.map(project => (
-                        <label key={project.id} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                          selectedProjects.includes(project.id)
-                          ? 'bg-accent-surface text-accent-text'
-                            : 'text-gray-700 hover:bg-gray-50'
-                        }`}>
-                          <input
-                            type="checkbox"
-                            checked={selectedProjects.includes(project.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedProjects([...selectedProjects, project.id])
-                              } else {
-                                setSelectedProjects(selectedProjects.filter(id => id !== project.id))
-                              }
-                            }}
-                          className="rounded border-gray-300 accent-accent-solid focus:ring-accent-focus"
-                          />
-                          <span className="truncate">{project.title}</span>
-                        </label>
-                      ))}
-                      {orderedProjects.length === 0 && (
-                        <div className="px-3 py-6 text-center text-sm text-gray-400">No projects found</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+    <div className="flex h-full min-h-0 min-w-0 flex-col bg-slate-200/70 dark:bg-slate-950">
+      <div className="grid h-[60px] flex-none grid-cols-[280px_minmax(0,1fr)_280px] border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center border-r border-slate-200 px-3 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => openTaskModal()}
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-accent-border bg-accent-surface px-3 text-xs font-semibold text-accent-text transition-colors duration-200 hover:bg-accent-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus"
+          >
+            <Plus className="h-4 w-4" />
+            New task
+          </button>
+        </div>
+        <div className="flex min-w-0 items-center border-r border-slate-200 dark:border-slate-700">
+          <QuickAddRow onQuickAddTask={handleQuickAddTask} embedded />
+        </div>
+        <div className="flex items-center px-3">
+          <div className="relative grid h-9 w-full grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Task view">
+            <span className={`pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md border border-accent-border bg-accent-muted transition-transform duration-300 ease-out ${viewMode === 'list' ? 'translate-x-full' : 'translate-x-0'}`} aria-hidden="true" />
+            <button type="button" onClick={() => setViewMode('board')} aria-pressed={viewMode === 'board'} className={`relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors duration-300 ${viewMode === 'board' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`} title="Board View"><LayoutGrid className="h-4 w-4" /><span>Board</span></button>
+            <button type="button" onClick={() => setViewMode('list')} aria-pressed={viewMode === 'list'} className={`relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors duration-300 ${viewMode === 'list' ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`} title="List View"><List className="h-4 w-4" /><span>List</span></button>
+          </div>
+        </div>
+      </div>
+      <div className={`grid min-h-0 min-w-0 flex-1 gap-0 overflow-hidden bg-white ${viewMode === 'list' ? 'xl:grid-cols-[280px_minmax(0,1fr)_280px]' : 'xl:grid-cols-[280px_minmax(0,1fr)]'}`}>
+      {/* Task controls */}
+      <aside className="relative z-40 order-first h-full min-h-0 flex-shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex h-full min-h-0 flex-col items-stretch overflow-y-auto xl:overflow-visible">
+          <div>
+              <div className="flex h-10 items-center justify-between gap-2 border-b border-slate-200 px-3 dark:border-slate-700">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Projects</span>
+                {selectedProjects.length > 0 && <button type="button" onClick={() => setSelectedProjects([])} className="text-[11px] font-semibold text-accent-text hover:text-accent-solid-hover">Show all</button>}
+              </div>
+              <div className="relative flex h-10 items-center px-3">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input type="search" value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder="Find a project" className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-7 pr-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />
+              </div>
+              <div className="max-h-52 overflow-y-auto" role="listbox" aria-label="Filter tasks by project">
+                <button type="button" onClick={() => setSelectedProjects([])} className={`flex h-10 w-full items-center gap-2 px-3 text-left text-xs transition-colors ${selectedProjects.length === 0 ? 'bg-accent-surface font-semibold text-accent-text' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}><span className={`h-2 w-2 rounded-full ${selectedProjects.length === 0 ? 'bg-accent-solid' : 'bg-slate-300'}`} /><span>All projects</span></button>
+                {orderedProjects.map(project => {
+                  const selected = selectedProjects.includes(project.id)
+                  return <button key={project.id} type="button" aria-selected={selected} onClick={() => setSelectedProjects(selected ? selectedProjects.filter(id => id !== project.id) : [...selectedProjects, project.id])} className={`flex h-10 w-full items-center gap-2 px-3 text-left text-xs transition-colors ${selected ? 'bg-accent-surface font-semibold text-accent-text' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'}`}><span className={`grid h-4 w-4 flex-none place-items-center rounded border ${selected ? 'border-accent-solid bg-accent-solid text-white' : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'}`}>{selected && <Check className="h-3 w-3" />}</span><span className="truncate">{project.title}</span></button>
+                })}
+                {orderedProjects.length === 0 && <div className="px-2 py-5 text-center text-xs text-slate-400">No projects found</div>}
+              </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div ref={dateDropdown.ref} className="relative z-40">
+          <div className="flex w-full flex-col items-stretch">
+            <div className="flex h-10 items-center border-y border-slate-200 px-3 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:border-slate-700">Filters</div>
+            <div ref={dateDropdown.ref} className={`relative flex h-10 items-center px-3 ${dateDropdown.isOpen ? 'z-[80]' : 'z-10'}`}>
               <button
                 type="button"
                 onClick={() => dateDropdown.setIsOpen(!dateDropdown.isOpen)}
-              className={`inline-flex h-9 min-w-[128px] items-center justify-between gap-2 rounded-full border bg-white px-3 text-sm font-medium transition-colors ${dateDropdown.isOpen || filterOption !== 'all' ? 'border-accent-focus bg-accent-surface text-accent-text' : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'}`}
+              className={`inline-flex h-8 w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 text-xs font-medium transition-colors ${dateDropdown.isOpen || filterOption !== 'all' ? 'border-accent-focus bg-accent-surface text-accent-text' : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'}`}
                 aria-expanded={dateDropdown.isOpen}
               >
                 <Calendar className="h-4 w-4" />
@@ -674,7 +589,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                 <ChevronDown className={`h-4 w-4 transition-transform ${dateDropdown.isOpen ? 'rotate-180' : ''}`} />
               </button>
               {dateDropdown.isOpen && (
-                <div className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-md">
+                <div className="absolute left-0 top-full z-[90] mt-1 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                   {[
                     ['all', 'Any date'], ['today', 'Today'], ['tomorrow', 'Tomorrow'],
                     ['this_week', 'This week'], ['overdue', 'Overdue'], ['no_date', 'No date'], ['custom', 'Custom range']
@@ -686,7 +601,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                         setFilterOption(value)
                         if (value !== 'custom') dateDropdown.setIsOpen(false)
                       }}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${filterOption === value ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
+                      className={`flex min-h-8 w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs ${filterOption === value ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
                     >
                       {label}
                       {filterOption === value && <CheckCircle className="h-4 w-4" />}
@@ -707,18 +622,18 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
               )}
             </div>
 
-            <div ref={priorityDropdown.ref} className="relative z-40">
+            <div ref={priorityDropdown.ref} className={`relative flex h-10 items-center px-3 ${priorityDropdown.isOpen ? 'z-[80]' : 'z-10'}`}>
               <button
                 type="button"
                 onClick={() => priorityDropdown.setIsOpen(!priorityDropdown.isOpen)}
-              className={`inline-flex h-9 min-w-[140px] items-center justify-between gap-2 rounded-full border bg-white px-3 text-sm font-medium transition-colors ${priorityDropdown.isOpen || priorityFilters.length > 0 ? 'border-accent-focus bg-accent-surface text-accent-text' : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'}`}
+              className={`inline-flex h-8 w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 text-xs font-medium transition-colors ${priorityDropdown.isOpen || priorityFilters.length > 0 ? 'border-accent-focus bg-accent-surface text-accent-text' : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'}`}
                 aria-expanded={priorityDropdown.isOpen}
               >
                 <span className="whitespace-nowrap">Priority: {priorityFilterLabel}</span>
                 <ChevronDown className={`h-4 w-4 transition-transform ${priorityDropdown.isOpen ? 'rotate-180' : ''}`} />
               </button>
               {priorityDropdown.isOpen && (
-                <div className="absolute left-0 top-full z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-md">
+                <div className="absolute left-0 top-full z-[90] mt-1 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Priorities</span>
                 {priorityFilters.length > 0 && <button type="button" onClick={() => setPriorityFilters([])} className="text-xs font-semibold text-accent-text hover:text-accent-solid-hover">Clear</button>}
@@ -726,7 +641,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                   {[
                     ['high', 'High', 'bg-red-500'], ['medium', 'Medium', 'bg-amber-500'], ['low', 'Low', 'bg-emerald-500']
                   ].map(([value, label, dot]) => (
-                  <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ${priorityFilters.includes(value) ? 'bg-accent-surface text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}>
+                  <label key={value} className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${priorityFilters.includes(value) ? 'bg-accent-surface text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}>
                       <input
                         type="checkbox"
                         checked={priorityFilters.includes(value)}
@@ -741,11 +656,11 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
               )}
             </div>
 
-            <div ref={sortDropdown.ref} className="relative z-40">
+            <div ref={sortDropdown.ref} className={`relative flex h-10 items-center px-3 ${sortDropdown.isOpen ? 'z-[80]' : 'z-10'}`}>
               <button
                 type="button"
                 onClick={() => sortDropdown.setIsOpen(!sortDropdown.isOpen)}
-                className={`inline-flex h-9 min-w-[176px] items-center justify-between gap-2 rounded-full border bg-white px-3 text-sm font-medium transition-colors ${
+                className={`inline-flex h-8 w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 text-xs font-medium transition-colors ${
                   sortDropdown.isOpen || sortOption !== 'created_date' || sortDirection !== 'desc'
                 ? 'border-accent-focus text-accent-text'
                     : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'
@@ -757,8 +672,8 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                 <span aria-hidden="true" className="text-xs">{sortDirection === 'asc' ? '↑' : '↓'}</span>
               </button>
               {sortDropdown.isOpen && (
-                <div className="absolute left-0 top-full z-10 mt-2 w-64 rounded-xl border border-slate-200 bg-white shadow-md">
-                  <div className="p-3">
+                <div className="absolute left-0 top-full z-[90] mt-1 w-64 rounded-lg border border-slate-200 bg-white shadow-xl">
+                  <div className="p-2">
                     <div className="mb-2 flex items-center justify-between px-2 py-1">
                       <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Sort by</span>
                       <button
@@ -785,7 +700,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                             key={`${option}-${direction}`}
                             type="button"
                             onClick={() => chooseSort(option, direction)}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
+                        className={`flex min-h-8 w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
                           >
                             <span>{label}</span>
                             {selected && <CheckCircle className="h-4 w-4" />}
@@ -802,13 +717,13 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
             </div>
 
             {viewMode === 'list' && (
-              <div ref={groupDropdown.ref} className="relative z-40">
+              <div ref={groupDropdown.ref} className={`relative flex h-10 items-center px-3 ${groupDropdown.isOpen ? 'z-[80]' : 'z-10'}`}>
                 <button
                   type="button"
                   onClick={() => groupDropdown.setIsOpen(!groupDropdown.isOpen)}
-                  className={`inline-flex h-9 min-w-[132px] items-center justify-between gap-2 rounded-full border bg-white px-3 text-sm font-medium transition-colors ${
+                  className={`inline-flex h-8 w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 text-xs font-medium transition-colors ${
                     groupDropdown.isOpen || listGroupBy !== 'none'
-                ? 'border-accent-focus text-accent-text'
+                      ? 'border-accent-focus text-accent-text'
                       : 'border-gray-200 text-slate-700 hover:bg-gray-50 hover:text-slate-900'
                   }`}
                   aria-expanded={groupDropdown.isOpen}
@@ -818,7 +733,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                   <ChevronDown className={`h-3.5 w-3.5 transition-transform ${groupDropdown.isOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {groupDropdown.isOpen && (
-                  <div className="absolute left-0 top-full z-10 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-md">
+                  <div className="absolute left-0 top-full z-[90] mt-1 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                     {[
                       ['date', 'Date'],
                       ['priority', 'Priority'],
@@ -830,7 +745,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                         key={value}
                         type="button"
                         onClick={() => { setListGroupBy(value); groupDropdown.setIsOpen(false) }}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${listGroupBy === value ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
+                        className={`flex min-h-8 w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${listGroupBy === value ? 'bg-accent-surface font-semibold text-accent-text' : 'text-gray-700 hover:bg-gray-50'}`}
                       >
                         <span>{label}</span>
                         {listGroupBy === value && <CheckCircle className="h-4 w-4" />}
@@ -841,10 +756,10 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
               </div>
             )}
 
-            <button
+            <div className="flex h-10 items-center px-3"><button
               type="button"
               onClick={() => setShowDone(!showDone)}
-              className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              className={`relative inline-flex h-8 w-full shrink-0 items-center justify-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                 showDone
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                   : 'border-gray-200 bg-white text-slate-700 hover:bg-gray-50 hover:text-slate-900'
@@ -854,51 +769,16 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
               aria-pressed={showDone}
             >
               <CheckCircle className="h-4 w-4" />
-            </button>
+              <span>{showDone ? 'Hide completed' : 'Show completed'}</span>
+            </button></div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openTaskModal()}
-          className="order-first inline-flex h-9 items-center justify-center gap-2 rounded-full border border-accent-solid bg-accent-solid px-4 text-sm font-semibold text-accent-foreground transition-colors duration-200 hover:border-accent-solid-hover hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus"
-          >
-            <Plus className="h-4 w-4" />
-            New task
-          </button>
         </div>
 
-        {selectedProjects.length > 1 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-3" aria-label="Selected project filters">
-            {selectedProjects.map(projectId => {
-              const project = projects.find(item => item.id === projectId)
-              if (!project) return null
-
-              return (
-                <button
-                  key={project.id}
-                  type="button"
-                  onClick={() => setSelectedProjects(selectedProjects.filter(id => id !== project.id))}
-              className="inline-flex h-7 max-w-[220px] items-center gap-1.5 rounded-full border border-accent-border bg-accent-surface px-2.5 text-xs font-semibold text-accent-text transition-colors hover:border-accent-focus hover:bg-accent-surface-hover"
-                  title={`Remove ${project.title} filter`}
-                >
-                  <span className="truncate">{project.title}</span>
-                  <X className="h-3.5 w-3.5 flex-none" />
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              onClick={() => setSelectedProjects([])}
-              className="h-7 rounded-full px-2.5 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
-      </div>
+      </aside>
 
       {/* Main Content */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-100 dark:bg-slate-950">
+      <main className="relative z-0 order-last flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white xl:order-first dark:bg-slate-900">
         {initialLoading ? (
           <TasksLoadingState viewMode={viewMode} showDone={showDone} />
         ) : loadError ? (
@@ -957,7 +837,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
           </div>
         ) : viewMode === 'list' ? (
           /* List Layout */
-          <div className="h-full min-h-0 min-w-0 flex flex-col">
+          <div className="flex h-full min-h-0 min-w-0">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <TaskListView
@@ -1014,7 +894,8 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
           onConfirm={confirmModalConfig.onConfirm}
           onCancel={confirmModalConfig.onCancel}
         />
-      </div>
+      </main>
+      {viewMode === 'list' && <div aria-hidden="true" className="order-last min-w-0 border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" />}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellRing, CalendarRange, CheckCircle2, Database, FolderOpen, HardDriveDownload, Info, LayoutGrid, List, Loader2, Monitor, Moon, Palette, Power, Sun, Sunrise, Sunset, Trash2, X } from 'lucide-react'
+import { Bell, BellRing, CalendarClock, CalendarRange, CheckCircle2, ClockAlert, Database, FolderOpen, HardDriveDownload, Info, LayoutGrid, List, Loader2, Monitor, Moon, Palette, Play, Power, Sun, Sunrise, Sunset, Trash2, Volume2, X } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification'
@@ -7,6 +7,7 @@ import { getAutoStart, setAutoStart } from '../services/autoStartService'
 import { loadNotificationPreferences, saveNotificationPreferences as persistNotificationPreferences, sendTestNotification } from '../services/notificationService'
 import { createBackup, loadBackupPreferences, saveBackupPreferences } from '../services/backupService'
 import { ACCENT_THEMES } from '../config/accentThemes'
+import { loadSoundPreferences, playSound, saveSoundPreferences } from '../services/soundService'
 
 const fonts = [
   { id: 'inter', name: 'Inter', family: "'Inter', system-ui, sans-serif" },
@@ -24,6 +25,7 @@ const themes = [
 const settingsCategories = [
   ['appearance', 'Appearance', Palette],
   ['tasks', 'Tasks', CheckCircle2],
+  ['sounds', 'Sounds', Volume2],
   ['notifications', 'Notifications', Bell],
   ['data', 'Data', Database],
   ['system', 'System', Power],
@@ -56,6 +58,7 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
   const [autoStartError, setAutoStartError] = useState('')
   const [taskView, setTaskView] = useState(() => localStorage.getItem('tasks.viewMode') || 'board')
   const [showCompleted, setShowCompleted] = useState(() => localStorage.getItem('tasks.showDone') === 'true')
+  const [soundPreferences, setSoundPreferences] = useState(loadSoundPreferences)
   const [notificationPreferences, setNotificationPreferences] = useState(loadNotificationPreferences)
   const [notificationPermissionLoading, setNotificationPermissionLoading] = useState(false)
   const [notificationError, setNotificationError] = useState('')
@@ -72,6 +75,7 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
     if (!isOpen) return undefined
     setTaskView(localStorage.getItem('tasks.viewMode') || 'board')
     setShowCompleted(localStorage.getItem('tasks.showDone') === 'true')
+    setSoundPreferences(loadSoundPreferences())
     setNotificationPreferences(loadNotificationPreferences())
     setNotificationError('')
     setNotificationTestState('idle')
@@ -126,6 +130,10 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
     setShowCompleted(next)
     localStorage.setItem('tasks.showDone', String(next))
     window.dispatchEvent(new CustomEvent('tasks-preferences-change', { detail: { showDone: next } }))
+  }
+
+  const updateSoundPreferences = changes => {
+    setSoundPreferences(current => saveSoundPreferences({ ...current, ...changes }))
   }
 
   const saveNotificationPreferences = update => {
@@ -305,6 +313,29 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
             </div>
           </section>}
 
+          {activeSettingsSection === 'sounds' && <section>
+            <SectionTitle icon={Volume2} title="Sounds" description="Control audio feedback for important actions." />
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Interface sounds</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Play subtle cues for completion, deletion, notifications, and starting focus.</p></div>
+                <Toggle checked={soundPreferences.enabled} onChange={() => updateSoundPreferences({ enabled: !soundPreferences.enabled })} label="Interface sounds" />
+              </div>
+              <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Volume</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Set the volume for all in-app sounds.</p></div>
+                <div className="flex items-center gap-3">
+                  <input type="range" min="0" max="1" step="0.05" value={soundPreferences.volume} onChange={event => updateSoundPreferences({ volume: Number(event.target.value) })} disabled={!soundPreferences.enabled} aria-label="Sound volume" className="w-36 accent-[var(--accent-solid)] disabled:opacity-40" />
+                  <span className="w-9 text-right text-xs font-semibold text-slate-500">{Math.round(soundPreferences.volume * 100)}%</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Preview sounds</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Hear each cue before you continue working.</p></div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {[['complete', 'Complete'], ['delete', 'Delete'], ['notification', 'Notify'], ['start', 'Start']].map(([sound, label]) => <button key={sound} type="button" onClick={() => void playSound(sound)} disabled={!soundPreferences.enabled} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 hover:border-accent-border hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"><Play className="h-3 w-3 fill-current" />{label}</button>)}
+                </div>
+              </div>
+            </div>
+          </section>}
+
           {activeSettingsSection === 'notifications' && <section>
             <SectionTitle icon={Bell} title="Notifications" description="Choose when Project Minion should remind you to review your work." />
             <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
@@ -340,6 +371,28 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
                   </select>
                   <input type="time" value={notificationPreferences.weeklyReview.time} onChange={event => updateNotificationSchedule('weeklyReview', { time: event.target.value })} disabled={!notificationPreferences.enabled || !notificationPreferences.weeklyReview.enabled} aria-label="Weekly review time" className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 outline-none transition-colors focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" />
                   <Toggle checked={notificationPreferences.weeklyReview.enabled} onChange={() => updateNotificationSchedule('weeklyReview', { enabled: !notificationPreferences.weeklyReview.enabled })} disabled={!notificationPreferences.enabled} label="Weekly review reminder" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><CalendarClock className="h-4 w-4" /></span>
+                  <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Upcoming meetings</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Prompt you to start tracking and take notes before each Outlook meeting.</p></div>
+                </div>
+                <div className="ml-11 flex items-center gap-2 sm:ml-0">
+                  <input type="number" min="1" max="30" value={notificationPreferences.meetingReminder.minutesBefore} onChange={event => updateNotificationSchedule('meetingReminder', { minutesBefore: Number(event.target.value) })} disabled={!notificationPreferences.enabled || !notificationPreferences.meetingReminder.enabled} aria-label="Minutes before meeting" className="h-9 w-16 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" />
+                  <span className="text-xs text-slate-500">min before</span>
+                  <Toggle checked={notificationPreferences.meetingReminder.enabled} onChange={() => updateNotificationSchedule('meetingReminder', { enabled: !notificationPreferences.meetingReminder.enabled })} disabled={!notificationPreferences.enabled} label="Upcoming meeting reminder" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><ClockAlert className="h-4 w-4" /></span>
+                  <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Tracking inactivity</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Remind you when no task or meeting activity is running.</p></div>
+                </div>
+                <div className="ml-11 flex items-center gap-2 sm:ml-0">
+                  <input type="number" min="15" max="480" step="15" value={notificationPreferences.inactivityReminder.minutes} onChange={event => updateNotificationSchedule('inactivityReminder', { minutes: Number(event.target.value) })} disabled={!notificationPreferences.enabled || !notificationPreferences.inactivityReminder.enabled} aria-label="Tracking inactivity minutes" className="h-9 w-16 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" />
+                  <span className="text-xs text-slate-500">minutes</span>
+                  <Toggle checked={notificationPreferences.inactivityReminder.enabled} onChange={() => updateNotificationSchedule('inactivityReminder', { enabled: !notificationPreferences.inactivityReminder.enabled })} disabled={!notificationPreferences.enabled} label="Tracking inactivity reminder" />
                 </div>
               </div>
               <div className="flex items-center justify-between gap-4 px-4 py-3">
