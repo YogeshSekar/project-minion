@@ -1,20 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { BarChart3, CalendarDays, CheckSquare, ChevronDown, Clock3, FileText, FolderKanban, Grid2X2, Home, Loader2, Minus, MoreVertical, Pause, Play, Plus, RotateCcw, Search, Settings, Square, Users, X, XCircle, ListTodo } from 'lucide-react'
+import { CalendarDays, ChevronDown, Clock3, FileText, FolderKanban, Loader2, Minus, Pause, Play, RotateCcw, Search, Square, X, XCircle, ListTodo } from 'lucide-react'
 import { getActivities } from '../services/api'
-
-const pageTabs = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'meetings', label: 'Meetings', icon: Users },
-  { id: 'notes', label: 'Pages', icon: FileText },
-  { id: 'activities', label: 'Analytics', icon: BarChart3 },
-  { id: 'projects', label: 'Projects', icon: FolderKanban },
-  { id: 'apps', label: 'Apps', icon: Grid2X2 },
-]
-
-const primaryPageTabs = pageTabs.slice(0, 4)
-const overflowPageTabs = pageTabs.slice(4)
 
 const UnifiedHeader = ({
   activePage,
@@ -207,61 +194,27 @@ const UnifiedHeader = ({
     }
   }
 
-  const isOverflowPageActive = overflowPageTabs.some(tab => tab.id === activePage)
   const headerBackgroundClass = 'bg-accent-100 dark:bg-accent-950'
 
   return (
     <div className={`sticky top-0 z-50 ${headerBackgroundClass}`}>
       <div 
         ref={headerRef}
-        className="flex h-12 items-end justify-between border-b border-accent-200/90 select-none dark:border-accent-800/80"
+        className="flex h-12 items-end justify-between select-none"
         onMouseDown={handleHeaderMouseDown}
         onDoubleClick={handleHeaderDoubleClick}
       >
 
-        {/* Left - Page navigation */}
-        <div className="flex h-full flex-none items-end" data-tauri-drag-region="false">
-          <div className="group/create relative mb-1 ml-3 flex-none">
-            <button type="button" className="grid h-9 w-9 place-items-center rounded-lg bg-accent-solid text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus focus-visible:ring-offset-1" title="Create" aria-label="Open create menu" aria-haspopup="menu">
-              <Plus className="h-4 w-4 transition-transform duration-200 group-hover/create:rotate-45 group-focus-within/create:rotate-45" strokeWidth={2.5} />
-            </button>
-            <div className="invisible absolute left-0 top-full z-[110] w-40 pt-2 opacity-0 transition-[opacity,visibility] duration-150 group-hover/create:visible group-hover/create:opacity-100 group-focus-within/create:visible group-focus-within/create:opacity-100">
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Create new">
-                <button type="button" role="menuitem" onClick={onCreateTask} className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text focus:bg-accent-surface focus:text-accent-text focus:outline-none"><CheckSquare className="h-4 w-4" />New task</button>
-                <button type="button" role="menuitem" onClick={onCreatePage} className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text focus:bg-accent-surface focus:text-accent-text focus:outline-none"><FileText className="h-4 w-4" />New page</button>
-              </div>
+        {/* Left - Persistent global search */}
+        <div className="order-first flex h-full w-[360px] flex-none items-center px-3">
+          <div ref={searchContainerRef} data-tauri-drag-region="false" className="relative min-w-0 flex-1">
+            <div className={`flex h-9 items-center gap-2 rounded-xl border bg-white px-3 transition-colors ${isSearchFocused ? 'border-accent-border ring-2 ring-accent-focus/20' : 'border-slate-200 hover:border-accent-border'}`}>
+              <Search className="h-4 w-4 flex-none text-accent-text" />
+              <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} onFocus={() => setIsSearchFocused(true)} placeholder="Search workspace…" className="h-8 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" aria-label="Search workspace" />
+              <kbd className="flex-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Alt+F</kbd>
             </div>
-          </div>
-          <nav className="relative ml-1 flex h-10 w-[400px] items-end gap-1 px-1 xl:w-[440px]" aria-label="Page navigation">
-            {primaryPageTabs.map(tab => {
-              const Icon = tab.icon
-              const isActive = tab.id === activePage
-              return <button key={tab.id} type="button" onClick={() => onPageSelect?.(tab.id)} className={`relative z-10 flex h-10 min-w-0 flex-1 items-center justify-center rounded-t-lg border px-2 text-[13px] font-semibold transition-all ${isActive ? 'border-slate-200 border-b-white bg-white text-accent-text shadow-[0_-2px_8px_rgba(15,23,42,0.04)] after:absolute after:-bottom-[2px] after:left-0 after:right-0 after:h-[3px] after:bg-white after:content-[\'\'] dark:border-slate-700 dark:border-b-slate-900 dark:bg-slate-900 dark:after:bg-slate-900' : 'border-transparent text-slate-500 hover:bg-white/50 hover:text-slate-800'}`} title={tab.label} aria-label={tab.label} aria-current={isActive ? 'page' : undefined}><span className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-1 pt-0.5 ${isActive ? 'border-accent-solid' : 'border-transparent'}`}><Icon className="h-4 w-4 flex-none" />{tab.label}</span></button>
-            })}
-          </nav>
-        </div>
-
-        {/* Center - Compact global search */}
-        <div className="flex h-full flex-1 items-end justify-end px-3 pb-1">
-          <div ref={searchContainerRef} data-tauri-drag-region="false" className="relative w-9 flex-none">
-            <button
-              type="button"
-              onClick={() => setIsSearchFocused(current => !current)}
-              className={`grid h-9 w-9 place-items-center rounded-lg border bg-white transition-colors ${isSearchFocused ? 'border-accent-border text-accent-text' : 'border-slate-200 text-slate-600 hover:border-accent-border hover:bg-slate-50 hover:text-accent-text'}`}
-              title="Search workspace (Alt+F)"
-              aria-label="Search workspace"
-              aria-expanded={isSearchFocused}
-              aria-haspopup="dialog"
-            >
-              <Search className="h-4 w-4" />
-            </button>
             {isSearchFocused && (
-              <div role="dialog" aria-label="Workspace search" className="absolute right-0 z-[70] mt-2 w-[460px] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
-                <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5">
-                  <Search className="h-4 w-4 flex-none text-slate-400" />
-                  <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search tasks, pages, projects, meetings…" className="h-8 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" autoFocus />
-                  <kbd className="flex-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Alt+F</kbd>
-                </div>
+              <div role="dialog" aria-label="Workspace search results" className="absolute left-0 z-[70] mt-2 w-[460px] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
                 {!normalizedSearchQuery ? (
                   <div className="px-4 py-6 text-center">
                     <Search className="mx-auto h-5 w-5 text-slate-300" />
@@ -308,11 +261,11 @@ const UnifiedHeader = ({
         </div>
 
         {/* Right - Actions & Controls */}
-        <div className="ml-auto flex h-full items-end gap-3 pb-1 pr-3" data-tauri-drag-region="false">
+        <div className="order-3 ml-auto flex h-full items-end gap-3 pb-1 pr-3" data-tauri-drag-region="false">
 
           {/* Task Timer */}
           <div className="relative" id="timer-dropdown">
-            <div className={`flex h-9 items-center overflow-hidden rounded-lg border bg-white transition-colors ${isTimerRunning ? 'border-emerald-200 bg-emerald-50/70' : trackedTask ? 'border-accent-border' : 'border-slate-200'}`}>
+            <div className={`flex h-9 items-center overflow-hidden rounded-xl border bg-white transition-colors ${isTimerRunning ? 'border-emerald-200 bg-emerald-50/70' : trackedTask ? 'border-accent-border' : 'border-slate-200'}`}>
               <button type="button" onClick={() => setIsTimerOpen(!isTimerOpen)} className="flex h-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-50/80" title="Open task timer">
                 <span className={`relative grid h-6 w-6 flex-none place-items-center rounded-full ${isTimerRunning ? 'bg-emerald-100 text-emerald-700' : 'bg-accent-surface text-accent-text'}`}><Clock3 className="h-3.5 w-3.5" />{isTimerRunning && <span className="absolute right-0 top-0 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />}</span>
                 {trackedTask && <span className="max-w-32 truncate text-xs font-semibold text-slate-700">{trackedTask.title}</span>}
@@ -345,28 +298,23 @@ const UnifiedHeader = ({
             )}
           </div>
 
-          <div ref={pageMenuRef} className="relative">
-            <button type="button" onClick={() => setIsPageMenuOpen(open => !open)} className={`grid h-9 w-9 place-items-center rounded-lg border transition-colors ${isOverflowPageActive || isPageMenuOpen ? 'border-accent-border bg-accent-surface text-accent-text' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={isPageMenuOpen}><MoreVertical className="h-4 w-4" /></button>
-            {isPageMenuOpen && <div className="absolute right-0 top-11 z-[100] w-44 overflow-hidden rounded-lg border border-slate-200 bg-white p-1 shadow-xl" role="menu">{overflowPageTabs.map(tab => { const Icon = tab.icon; const isActive = tab.id === activePage; return <button key={tab.id} type="button" role="menuitem" onClick={() => { onPageSelect?.(tab.id); setIsPageMenuOpen(false) }} className={`flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium transition-colors ${isActive ? 'bg-accent-surface text-accent-text' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}><Icon className="h-3.5 w-3.5" />{tab.label}</button> })}<div className="my-1 border-t border-slate-100" /><button type="button" role="menuitem" onClick={() => { onSettingsClick?.(); setIsPageMenuOpen(false) }} className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"><Settings className="h-3.5 w-3.5" />Settings</button></div>}
-          </div>
-
           {/* Window Controls */}
           <div className="ml-2 flex items-center gap-0.5 border-l border-slate-200 pl-2">
             <button
               onClick={handleMinimize}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-800"
             >
               <Minus className="w-4 h-4" />
             </button>
             <button
               onClick={handleMaximize}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-800"
             >
               <Square className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleClose}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
             >
               <X className="w-4 h-4" />
             </button>

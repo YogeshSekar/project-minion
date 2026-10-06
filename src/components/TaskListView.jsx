@@ -1,4 +1,4 @@
-import { Calendar, CalendarPlus, Check, CirclePlay, Filter, Link2, MoreVertical, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { Calendar, CalendarPlus, Check, CirclePlay, Filter, Folder, Link2, MoreVertical, PanelRightOpen, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { formatDate, getTaskStatusBadge, isOverdue } from '../utils/helpers'
 import useClickOutside from '../hooks/useClickOutside'
@@ -62,17 +62,28 @@ function TaskActions({ task, isRunning, onEdit, onLinkPage, onDelete, onAddToTod
   )
 }
 
-export function QuickAddRow({ onQuickAddTask, embedded = false }) {
+export function QuickAddRow({ onQuickAddTask, onOpenPanel, projects = [], embedded = false }) {
   const [title, setTitle] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [quickDate, setQuickDate] = useState('today')
+  const [quickPriority, setQuickPriority] = useState('medium')
+  const [quickProject, setQuickProject] = useState('')
+
+  const scheduledDateFor = value => {
+    const date = new Date()
+    if (value === 'tomorrow') date.setDate(date.getDate() + 1)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
 
   const submit = async () => {
     const nextTitle = title.trim()
     if (!nextTitle || saving) return
     setSaving(true)
     setError('')
-    const response = await onQuickAddTask('todo', nextTitle, { priority: 'medium', focusAfterCreate: false })
+    const response = await onQuickAddTask('todo', nextTitle, embedded
+      ? { priority: quickPriority, scheduled_date: scheduledDateFor(quickDate), project_id: quickProject || null, focusAfterCreate: false }
+      : { priority: 'medium', focusAfterCreate: false })
     setSaving(false)
     if (response?.success) {
       setTitle('')
@@ -81,10 +92,41 @@ export function QuickAddRow({ onQuickAddTask, embedded = false }) {
     }
   }
 
+  if (embedded) return (
+    <div className="relative z-20 w-full flex-none bg-transparent">
+      <div className="rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-inset ring-slate-200/80 transition-shadow hover:shadow-md dark:bg-slate-900 dark:ring-slate-700">
+        <div className="flex h-10 items-center gap-2">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-accent-solid text-accent-foreground shadow-sm"><Plus className="h-4 w-4" /></span>
+          <input type="text" value={title} onChange={event => setTitle(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submit() } }} placeholder="Add a new task…" className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-slate-400" disabled={saving} aria-label="New task title" />
+          <span className="hidden text-[10px] font-medium text-slate-400 xl:inline">Enter to add</span>
+          <button type="button" onClick={onOpenPanel} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-white text-accent-text shadow-sm transition-colors hover:bg-accent-surface-hover" title="Open full task panel" aria-label="Open full task panel"><PanelRightOpen className="h-5 w-5" /></button>
+        </div>
+        <div className="mt-2 flex h-8 items-center gap-2">
+          <div className="flex items-center gap-1" aria-label="Schedule date">
+            {['today', 'tomorrow'].map(value => <button key={value} type="button" onClick={() => setQuickDate(value)} className={`h-7 rounded-xl px-2.5 text-[11px] font-semibold capitalize transition-colors ${quickDate === value ? 'bg-white text-accent-text shadow-sm ring-1 ring-inset ring-accent-border/60' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}>{value}</button>)}
+          </div>
+          <span className="h-5 w-px bg-accent-border/70" />
+          <div className="flex min-w-0 items-center gap-1" aria-label="Priority">
+            {[['high', 'bg-rose-500'], ['medium', 'bg-amber-400'], ['low', 'bg-emerald-500']].map(([value, dot]) => <button key={value} type="button" onClick={() => setQuickPriority(value)} className={`inline-flex h-7 items-center gap-1.5 rounded-xl px-2 text-[11px] font-semibold capitalize transition-colors ${quickPriority === value ? 'bg-white text-slate-700 shadow-sm ring-1 ring-inset ring-accent-border/60' : 'text-slate-500 hover:bg-white/60'}`}><span className={`h-1.5 w-1.5 rounded-full ${dot}`} />{value}</button>)}
+          </div>
+          <span className="h-5 w-px bg-accent-border/70" />
+          <label className="relative flex w-[264px] min-w-0 max-w-full flex-none items-center" aria-label="Project">
+            <Folder className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-accent-text" />
+            <select value={quickProject} onChange={event => setQuickProject(event.target.value)} className="h-7 min-w-0 w-full appearance-none truncate rounded-xl bg-white pl-7 pr-2 text-[11px] font-semibold text-slate-600 shadow-sm outline-none ring-1 ring-inset ring-accent-border/60 transition-colors hover:bg-accent-surface focus:ring-2 focus:ring-accent-focus/30">
+              <option value="">No project</option>
+              {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
+            </select>
+          </label>
+        </div>
+        {error && <p className="mt-1 text-[11px] font-medium text-red-600">{error}</p>}
+      </div>
+    </div>
+  )
+
   return (
-    <div className={`relative z-20 w-full flex-none bg-white px-3 ${embedded ? '' : 'border-b border-slate-200 py-3'}`}>
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 flex-none place-items-center rounded-full border border-slate-200 bg-white text-accent-text shadow-sm"><Plus className="h-4 w-4" /></span>
+    <div className={`relative z-20 w-full flex-none px-3 ${embedded ? 'bg-transparent' : 'border-b border-slate-200 bg-white py-3'}`}>
+      <div className={`flex items-center gap-2 ${embedded ? 'rounded-xl bg-accent-surface/45 p-2 shadow-sm ring-1 ring-inset ring-accent-border/60 transition-all hover:bg-accent-surface hover:shadow-md hover:ring-accent-border' : ''}`}>
+        <span className={`grid h-7 w-7 flex-none place-items-center rounded-xl shadow-sm ${embedded ? 'bg-accent-solid text-accent-foreground' : 'border border-slate-200 bg-white text-accent-text'}`}><Plus className="h-4 w-4" /></span>
         <input
           type="text"
           value={title}
@@ -96,18 +138,18 @@ export function QuickAddRow({ onQuickAddTask, embedded = false }) {
             }
           }}
           placeholder="Add a new task…"
-          className="min-w-0 flex-1 bg-white text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400"
+          className={`min-w-0 flex-1 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 ${embedded ? 'bg-transparent' : 'bg-white'}`}
           disabled={saving}
           aria-label="New task title"
         />
-        <button type="button" onClick={submit} disabled={!title.trim() || saving} className="h-8 flex-none rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-accent-text shadow-sm transition-colors hover:border-accent-border hover:bg-white disabled:opacity-40">{saving ? 'Adding…' : 'Add'}</button>
+        <button type="button" onClick={submit} disabled={!title.trim() || saving} className={`h-8 flex-none px-4 text-xs font-semibold shadow-sm transition-colors disabled:opacity-40 ${embedded ? 'rounded-xl bg-accent-solid text-accent-foreground hover:bg-accent-solid-hover' : 'rounded-full border border-slate-200 bg-white text-accent-text hover:border-accent-border'}`}>{saving ? 'Adding…' : 'Add'}</button>
       </div>
       {error && <p className="mt-1 pl-9 text-xs font-medium text-red-600">{error}</p>}
     </div>
   )
 }
 
-function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit, onLinkPage, onDelete, onAddToToday, onStartActivity, onStopActivity, runningActivity, hasActiveFilters = false, onClearFilters, onQuickAddTask }) {
+function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit, onLinkPage, onDelete, onAddToToday, onStartActivity, onStopActivity, runningActivity, hasActiveFilters = false, onClearFilters, onQuickAddTask, onOpenTaskPanel }) {
   const [editingTaskId, setEditingTaskId] = useState(null)
   const [titleDraft, setTitleDraft] = useState('')
 
@@ -162,6 +204,24 @@ function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit,
         .map(([key, label, tone]) => ({ key, label, tone, tasks: orderedTasks.filter(task => getGroupKey(task) === key) }))
         .filter(group => group.tasks.length > 0)
 
+  const displayGroups = groupBy === 'none'
+    ? (() => {
+        if (orderedTasks.length === 0) return []
+        const midpoint = Math.ceil(orderedTasks.length / 2)
+        return [
+          { key: 'column-1', label: null, tone: '', tasks: orderedTasks.slice(0, midpoint) },
+          { key: 'column-2', label: null, tone: '', tasks: orderedTasks.slice(midpoint) }
+        ]
+      })()
+    : taskGroups
+
+  const groupColumns = displayGroups.reduce((columns, group) => {
+    const leftSize = columns[0].reduce((total, item) => total + item.tasks.length, 0)
+    const rightSize = columns[1].reduce((total, item) => total + item.tasks.length, 0)
+    columns[leftSize <= rightSize ? 0 : 1].push(group)
+    return columns
+  }, [[], []])
+
   const updateField = (task, field, value) => {
     if (value !== task[field]) onUpdateTask({ ...task, [field]: value })
   }
@@ -184,100 +244,37 @@ function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit,
   }
 
   return (
-    <div className="min-h-0 min-w-0 flex flex-1 overflow-x-auto overflow-y-hidden bg-white">
-      <div className="flex h-full w-full min-w-[760px] flex-col overflow-hidden bg-white">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain no-scrollbar">
-        {taskGroups.map(group => (
-          <section key={group.key} className={group.label ? 'mb-3 pt-3 last:mb-0' : ''}>
-            {group.label && (
-              <div className="mb-1.5 flex items-center gap-2 px-3">
-                <h3 className={`text-xs font-bold ${group.tone}`}>{group.label}</h3>
-                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-500">{String(group.tasks.length).padStart(2, '0')}</span>
-              </div>
-            )}
-            <div className="overflow-visible bg-white">
-            {group.tasks.map(task => {
-          const isRunning = runningActivity?.reference_id === task.id && runningActivity?.reference_type === 'task'
-          const overdue = task.scheduled_date && isOverdue(task.scheduled_date) && task.status !== 'completed'
-          return (
-            <div
-              key={task.id}
-              onClick={event => {
-                if (event.target.closest('[data-list-title], [data-list-actions]')) return
-                onEdit?.(task)
-              }}
-              className="group flex min-h-10 cursor-pointer items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 transition-colors duration-200 last:border-b-0 hover:bg-slate-50/80"
-            >
-              <span data-list-actions className="relative h-4 w-4 flex-none">
-                <input
-                  type="checkbox"
-                  checked={task.status === 'completed'}
-                  onChange={() => updateField(task, 'status', task.status === 'completed' ? 'todo' : 'completed')}
-                  className={`peer absolute inset-0 h-4 w-4 cursor-pointer appearance-none rounded-full border-2 bg-white shadow-sm transition-all checked:border-slate-800 checked:bg-slate-800 hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1 ${task.priority === 'high' ? 'border-red-500 hover:border-red-600' : task.priority === 'low' ? 'border-emerald-500 hover:border-emerald-600' : 'border-amber-500 hover:border-amber-600'}`}
-                  aria-label={task.status === 'completed' ? `Mark ${task.title} incomplete` : `Mark ${task.title} complete`}
-                  title={`${task.priority || 'Medium'} priority`}
-                />
-                <Check className="pointer-events-none absolute left-[3px] top-[3px] hidden h-2.5 w-2.5 text-white peer-checked:block" strokeWidth={3} />
-              </span>
-
-              <div data-list-title className="flex min-w-[180px] flex-1 items-center">
-                {editingTaskId === task.id ? (
-                  <input
-                    type="text"
-                    value={titleDraft}
-                    onChange={event => setTitleDraft(event.target.value)}
-                    onBlur={() => saveTitle(task)}
-                    onKeyDown={event => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        event.currentTarget.blur()
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault()
-                        cancelTitleEdit()
-                      }
-                    }}
-                    className="min-w-0 w-full rounded-md border border-sky-300 bg-white px-1.5 py-0.5 text-xs font-semibold leading-5 text-slate-900 outline-none ring-2 ring-sky-100"
-                    aria-label={`Edit title for ${task.title}`}
-                    autoFocus
-                  />
-                ) : (
-                  <button type="button" onClick={() => beginTitleEdit(task)} className={`min-w-0 w-full truncate px-0.5 text-left text-xs font-semibold ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`} title={task.title}>
-                    {task.title}
-                  </button>
-                )}
-              </div>
-
-              <TaskActions task={task} isRunning={isRunning} onEdit={onEdit} onLinkPage={onLinkPage} onDelete={onDelete} onAddToToday={onAddToToday} onStartActivity={onStartActivity} onStopActivity={onStopActivity} showMenu={false} />
-
-              <div className="flex min-w-0 flex-none flex-nowrap items-center gap-2 overflow-hidden">
-                <span className={`inline-flex h-5 flex-none items-center rounded-full border px-2 text-[10px] font-semibold leading-none ${getTaskStatusBadge(task.status)}`}>
-                  {statuses.find(([value]) => value === task.status)?.[1] || task.status}
-                </span>
-                <span className={`inline-flex h-5 min-w-0 max-w-[150px] flex-none items-center gap-1 rounded-full border px-2 text-[10px] font-semibold ${overdue ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-                  <Calendar className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{task.scheduled_date ? formatDate(task.scheduled_date) : 'No date'}</span>
-                </span>
-                <div className="inline-flex h-5 min-w-0 max-w-[140px] flex-none items-center rounded-full border border-slate-200 bg-slate-50 px-2 text-slate-600">
-                  <span className="max-w-[116px] truncate text-[10px] font-semibold leading-none">{projects?.find(project => String(project.id) === String(task.project_id))?.title || 'No project'}</span>
-                </div>
-                {(task.is_recurring === 1 || task.is_recurring === true) && (
-                  <span className="inline-flex h-6 flex-none items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'bi_weekly' ? 'Bi-weekly' : task.recurrence_type === 'weekdays_only' ? 'Weekdays' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}
-                  </span>
-                )}
-              </div>
-
-              <TaskActions task={task} isRunning={isRunning} onEdit={onEdit} onLinkPage={onLinkPage} onDelete={onDelete} onAddToToday={onAddToToday} onStartActivity={onStartActivity} onStopActivity={onStopActivity} showQuick={false} />
-
+    <div className="min-h-0 min-w-0 flex flex-1 flex-col overflow-x-auto overflow-y-hidden bg-slate-50 p-3 dark:bg-slate-950">
+      <div className="flex h-full w-full min-w-[800px] flex-col overflow-hidden">
+        <div className="grid min-h-0 flex-1 content-start grid-cols-2 items-start gap-3 overflow-y-auto overscroll-contain no-scrollbar">
+          {orderedTasks.length > 0 && (
+            <div className="col-span-2 min-w-0">
+              <QuickAddRow onQuickAddTask={onQuickAddTask} onOpenPanel={onOpenTaskPanel} projects={projects} embedded />
             </div>
-          )
-            })}
+          )}
+          {orderedTasks.length > 0 && groupColumns.map((column, columnIndex) => (
+            <div key={`task-column-${columnIndex}`} className="min-w-0 space-y-3">
+          {column.map(group => (
+            <section key={group.key} className={`overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-inset ring-slate-200/80 dark:bg-slate-900 dark:ring-slate-700 ${groupBy === 'none' ? 'min-h-full' : ''}`}>
+              {group.label && <div className="flex h-11 items-center gap-2 px-4"><h3 className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500"><span className={`h-1.5 w-1.5 flex-none rounded-full ${group.tone}`} style={{ backgroundColor: 'currentColor' }} /><span className="truncate">{group.label}</span></h3><span className="text-[11px] font-medium tabular-nums text-slate-400">{group.tasks.length}</span></div>}
+              <div className={`space-y-1 overflow-visible px-2 pb-2 ${group.label ? '' : 'pt-2'}`}>
+                {group.tasks.map(task => {
+                  const isRunning = runningActivity?.reference_id === task.id && runningActivity?.reference_type === 'task'
+                  const overdue = task.scheduled_date && isOverdue(task.scheduled_date) && task.status !== 'completed'
+                  const projectTitle = projects?.find(project => String(project.id) === String(task.project_id))?.title || 'No project'
+                  return <div key={task.id} onClick={event => { if (!event.target.closest('[data-list-title], [data-list-actions]')) onEdit?.(task) }} className={`group flex min-h-[64px] cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-all ${isRunning ? 'bg-emerald-50/70 ring-1 ring-inset ring-emerald-200' : 'hover:bg-accent-surface/45 hover:shadow-sm hover:ring-1 hover:ring-inset hover:ring-accent-border/60'}`}>
+                    <span data-list-actions className="relative h-4 w-4"><input type="checkbox" checked={task.status === 'completed'} onChange={() => updateField(task, 'status', task.status === 'completed' ? 'todo' : 'completed')} className="peer absolute inset-0 h-4 w-4 cursor-pointer appearance-none rounded-full border border-slate-300 bg-white transition-colors checked:border-accent-solid checked:bg-accent-solid focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" aria-label={task.status === 'completed' ? `Mark ${task.title} incomplete` : `Mark ${task.title} complete`} /><Check className="pointer-events-none absolute left-0.5 top-0.5 hidden h-3 w-3 text-white peer-checked:block" strokeWidth={3} /></span>
+                    <div data-list-title className="min-w-0 flex-1"><div className="flex min-w-0 items-center">{editingTaskId === task.id ? <input type="text" value={titleDraft} onChange={event => setTitleDraft(event.target.value)} onBlur={() => saveTitle(task)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.preventDefault(); cancelTitleEdit() } }} className="min-w-0 w-full rounded-xl border border-accent-border bg-white px-2 py-1 text-xs font-semibold text-slate-900 outline-none ring-2 ring-accent-focus/20" autoFocus /> : <button type="button" onClick={() => beginTitleEdit(task)} className={`min-w-0 truncate text-left text-sm font-semibold ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`} title={task.title}>{task.title}</button>}</div><div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5"><span className={`h-1.5 w-1.5 flex-none rounded-full ${task.priority === 'high' ? 'bg-rose-500' : task.priority === 'low' ? 'bg-emerald-500' : 'bg-amber-400'}`} title={`${task.priority || 'Medium'} priority`} />{groupBy !== 'status' && <span className={`inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-semibold ${getTaskStatusBadge(task.status)}`}>{statuses.find(([value]) => value === task.status)?.[1] || task.status}</span>}{groupBy !== 'project' && <span className="inline-flex h-5 min-w-0 max-w-[180px] items-center rounded-full bg-accent-surface px-2 text-[10px] font-medium text-accent-text"><span className="truncate">{projectTitle}</span></span>}<span className={`inline-flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`}><Calendar className="h-3 w-3" />{task.scheduled_date ? formatDate(task.scheduled_date) : 'No date'}</span>{(task.is_recurring === 1 || task.is_recurring === true) && <span className="inline-flex h-5 items-center gap-1 rounded-full bg-slate-100 px-2 text-[10px] font-medium text-slate-500"><RotateCcw className="h-3 w-3" />{task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'bi_weekly' ? 'Bi-weekly' : task.recurrence_type === 'weekdays_only' ? 'Weekdays' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}</span>}</div></div>
+                    <div data-list-actions className="flex flex-none items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><button type="button" onClick={event => { event.stopPropagation(); onAddToToday?.(task) }} className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800" title="Add to today" aria-label={`Add ${task.title} to today`}><CalendarPlus className="h-4 w-4" /></button><button type="button" onClick={event => { event.stopPropagation(); isRunning ? onStopActivity?.() : onStartActivity?.(task) }} className={`grid h-8 w-8 place-items-center rounded-xl transition-colors ${isRunning ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-accent-solid text-accent-foreground hover:bg-accent-solid-hover'}`} title={isRunning ? 'Stop time tracking' : 'Start time tracking'} aria-label={`${isRunning ? 'Stop' : 'Start'} time tracking for ${task.title}`}>{isRunning ? <Square className="h-3.5 w-3.5" /> : <CirclePlay className="h-4 w-4" />}</button><TaskActions task={task} isRunning={isRunning} onEdit={onEdit} onLinkPage={onLinkPage} onDelete={onDelete} onAddToToday={onAddToToday} onStartActivity={onStartActivity} onStopActivity={onStopActivity} showQuick={false} /></div>
+                  </div>
+                })}
+              </div>
+            </section>
+          ))}
             </div>
-          </section>
-        ))}
+          ))}
       {orderedTasks.length === 0 && (
-        <div className="flex min-h-40 items-center justify-center px-4 py-8 text-center">
+        <div className="col-span-2 flex min-h-40 items-center justify-center px-4 py-8 text-center">
           <div>
             <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm">
               <Filter className="h-4 w-4" />

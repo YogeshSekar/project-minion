@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { Zap } from 'lucide-react'
 import { getCurrentDateTime } from './utils/helpers'
 import useTimer from './hooks/useTimer'
 import useTheme from './hooks/useTheme'
@@ -9,6 +8,7 @@ import useProjects from './hooks/useProjects'
 import usePages from './hooks/usePages'
 import useMeetings from './hooks/useMeetings'
 import UnifiedHeader from './components/UnifiedHeader'
+import CollapsedSidebar from './components/CollapsedSidebar'
 import SettingsModal from './components/SettingsModal'
 import TaskSidePanel from './components/TaskSidePanel'
 import CreateProjectModal from './components/CreateProjectModal'
@@ -199,9 +199,22 @@ function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-gray-800">
-      {/* Unified Header - Fixed */}
-      <UnifiedHeader
+    <div className="flex h-screen overflow-hidden bg-accent-100 dark:bg-accent-950">
+      <CollapsedSidebar
+        activePage={activeItem}
+        onPageSelect={setActiveItem}
+        onSettingsClick={openSettings}
+        onCreateTask={() => openTaskModal()}
+        onCreatePage={openNoteModal}
+        onProcrastinationClick={() => {
+          setIsTimerOpen(false)
+          setIsProcrastinationBusterOpen(true)
+        }}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Unified Header - Fixed */}
+        <UnifiedHeader
         activePage={activeItem}
         onPageSelect={setActiveItem}
         onCreateTask={() => openTaskModal()}
@@ -248,27 +261,15 @@ function App() {
           })
           setActiveItem('meetings')
         }}
-      />
+        />
       
-      <div className="flex flex-1 overflow-hidden">
-        {/* Main Content - Scrollable */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          {renderContent()}
-        </main>
+        <div className="flex flex-1 overflow-hidden rounded-tl-xl border-l border-t border-accent-200/80 bg-slate-50 shadow-[-4px_-4px_18px_rgba(15,23,42,0.04)] dark:border-accent-800/80 dark:bg-gray-800">
+          {/* Main Content - Scrollable */}
+          <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            {renderContent()}
+          </main>
+        </div>
       </div>
-
-      {!isProcrastinationBusterOpen && <button
-        type="button"
-        onClick={() => {
-          setIsTimerOpen(false)
-          setIsProcrastinationBusterOpen(true)
-        }}
-        className="group fixed bottom-6 right-6 z-[190] grid h-12 w-12 place-items-center rounded-full border border-indigo-300 bg-indigo-600 text-white shadow-[0_8px_24px_rgba(79,70,229,0.32)] transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-[0_12px_28px_rgba(79,70,229,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-        title="Help me get started"
-        aria-label="Open procrastination buster"
-      >
-        <Zap className="h-4 w-4 transition-transform group-hover:scale-110 group-hover:rotate-6" />
-      </button>}
 
       {/* 🔧 Settings Modal */}
       <SettingsModal

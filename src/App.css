@@ -322,3 +322,55 @@ html, body, #root {
 .dark textarea::placeholder {
   color: rgb(var(--ui-text-muted));
 }
+
+/*
+ * Compact UI sizing
+ *
+ * Keep dense views efficient while ensuring secondary labels and compact
+ * controls do not drop below a comfortable reading or click target size.
+ * These selectors intentionally affect only the application's smallest
+ * Tailwind size tiers; normal body text and larger controls are unchanged.
+ */
+@layer utilities {
+  .text-\[10px\] {
+    font-size: 0.71875rem;
+    line-height: 1rem;
+  }
+
+  .text-\[11px\] {
+    font-size: 0.75rem;
+    line-height: 1.05rem;
+  }
+
+  .text-\[12px\],
+  .text-xs {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  button.h-7,
+  input.h-7,
+  select.h-7 {
+    min-height: 2rem;
+  }
+
+  button.h-8,
+  input.h-8,
+  select.h-8 {
+    min-height: 2.25rem;
+  }
+
+  button.w-7 {
+    min-width: 2rem;
+  }
+
+  button.w-8 {
+    min-width: 2.25rem;
+  }
+
+  svg.h-3\.5.w-3\.5,
+  svg.w-3\.5.h-3\.5 {
+    min-width: 0.9375rem;
+    min-height: 0.9375rem;
+  }
+}

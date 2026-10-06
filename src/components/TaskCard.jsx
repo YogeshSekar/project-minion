@@ -131,7 +131,7 @@ function TaskCard({
   }
 
   if (compact) {
-    const badgeClass = 'inline-flex h-5 max-w-full items-center gap-1 rounded-full border px-2 text-[10px] font-semibold leading-none'
+    const badgeClass = 'inline-flex h-5 max-w-full items-center gap-1 rounded-full px-2 text-[10px] font-semibold leading-none'
 
     return (
       <div
@@ -144,9 +144,9 @@ function TaskCard({
           }
           if (!isDragging) onEdit(task)
         }}
-        className={`group relative rounded-lg border bg-white p-2.5 transition-all duration-200 ease-out dark:bg-slate-900 ${onSetNextFocus ? 'shadow-none' : 'shadow-sm dark:shadow-none'}
+        className={`group relative rounded-xl border bg-white p-3 transition-all duration-200 ease-out dark:bg-slate-900 ${onSetNextFocus ? 'shadow-none' : 'shadow-sm dark:shadow-none'}
           ${isDragging ? 'cursor-grabbing opacity-40' : 'cursor-pointer'}
-        ${isDraft ? 'border-sky-300 ring-2 ring-sky-100 shadow-md dark:border-sky-700 dark:ring-sky-900' : isRunning ? 'border-emerald-400 ring-1 ring-emerald-100 shadow-md dark:ring-emerald-900' : accent ? 'border-accent-border bg-accent-surface/60 hover:-translate-y-0.5 hover:border-accent-focus hover:bg-accent-surface hover:shadow-md' : onSetNextFocus ? 'border-slate-200 hover:border-accent-border dark:border-slate-700' : 'border-slate-200/90 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-700 dark:hover:border-slate-600'}
+        ${isDraft ? 'border-sky-300 ring-2 ring-sky-100 shadow-md dark:border-sky-700 dark:ring-sky-900' : isRunning ? 'border-emerald-400 ring-1 ring-emerald-100 shadow-md dark:ring-emerald-900' : accent ? 'border-accent-border bg-accent-surface/60 hover:border-accent-focus hover:bg-accent-surface hover:shadow-md' : onSetNextFocus ? 'border-slate-200 hover:border-accent-border hover:bg-accent-surface/45 dark:border-slate-700' : 'border-slate-200/90 hover:border-accent-border hover:bg-accent-surface/45 hover:shadow-md dark:border-slate-700 dark:hover:border-accent-border'}
         `}
       >
         {/* Primary row */}
@@ -222,7 +222,7 @@ function TaskCard({
                 setIsEditingTitle(true)
               }}
               onMouseDown={(e) => e.stopPropagation()}
-              className={`min-w-0 flex-1 break-words rounded px-0.5 text-xs font-semibold leading-4 transition-colors hover:bg-sky-50 ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-900'}`}
+              className={`min-w-0 flex-1 break-words rounded px-0.5 text-sm font-semibold leading-5 transition-colors hover:bg-accent-surface ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-900'}`}
               title="Click to edit title"
             >
               {task.title}
@@ -306,35 +306,33 @@ function TaskCard({
           </div>}
         </div>
 
-        {/* Badges stay visible; quick actions join the same footer on hover. */}
-        <div className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-1.5">
+        {/* Metadata stays visible; quick actions join the same footer on hover. */}
+        <div className="mt-2 flex items-center gap-1.5">
           <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
-            <span className={`${badgeClass} flex-none ${priorityBadge}`}>
-              {task.priority ? `${task.priority.charAt(0).toUpperCase()}${task.priority.slice(1)}` : 'Medium'}
-            </span>
+            <span className={`h-1.5 w-1.5 flex-none rounded-full ${getPriorityBgColor(task.priority)}`} title={`${task.priority || 'Medium'} priority`} />
 
             {project && (
-              <span className="inline-flex min-w-0 flex-none items-center border-l border-slate-200 pl-2 text-[10px] font-medium text-slate-600" title={`Project: ${project.title}`}>
+              <span className="inline-flex h-5 min-w-0 flex-none items-center rounded-full bg-accent-surface px-2 text-[10px] font-medium text-accent-text" title={`Project: ${project.title}`}>
                 <span className="truncate">{project.title}</span>
               </span>
             )}
 
             {dueDateText && (
-              <span className={`inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-[10px] font-medium ${overdue ? 'text-red-700' : 'text-slate-600'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
-                <Calendar className="h-3.5 w-3.5 flex-none" />
+              <span className={`inline-flex h-5 flex-none items-center gap-1 rounded-full px-2 text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
+                <Calendar className="h-3 w-3 flex-none" />
                 {dueDateText}
               </span>
             )}
 
             {task.is_recurring === 1 && (
-              <span className="inline-flex flex-none items-center gap-1 border-l border-slate-200 pl-2 text-[10px] font-medium text-slate-600" title="Recurring task">
-                <RotateCcw className="h-3.5 w-3.5 flex-none" />
+              <span className="inline-flex h-5 flex-none items-center gap-1 rounded-full bg-slate-100 px-2 text-[10px] font-medium text-slate-500" title="Recurring task">
+                <RotateCcw className="h-3 w-3 flex-none" />
                 {task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}
               </span>
             )}
 
             {!hideStatus && (
-              <span className={`${badgeClass} flex-none border-transparent ${getTaskStatusBadge(task.status)}`}>
+              <span className={`${badgeClass} flex-none ${getTaskStatusBadge(task.status)}`}>
                 {getTaskStatusLabel(task.status)}
               </span>
             )}

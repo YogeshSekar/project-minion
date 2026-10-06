@@ -325,7 +325,7 @@ export function BoardView({ tasks, projects, onUpdateTask, onDeleteTask, onEditT
 
   return (
     <div
-      className="h-full w-full overflow-auto bg-transparent pt-2 select-none"
+      className="h-full w-full overflow-auto bg-transparent select-none"
       onClickCapture={(event) => {
         if (shouldSuppressClick()) {
           event.preventDefault();
