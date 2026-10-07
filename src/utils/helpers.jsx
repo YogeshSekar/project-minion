@@ -174,15 +174,15 @@ export function formatStatusLabel(status) {
 export function getTaskStatusBadge(status) {
   switch (status) {
     case 'completed':
-      return 'bg-green-50 text-green-600 border-green-200'
+      return 'bg-green-50 text-green-600 dark:bg-emerald-950/60 dark:text-emerald-300'
     case 'in_progress':
-      return 'bg-yellow-50 text-yellow-600 border-yellow-200'
+      return 'bg-yellow-50 text-yellow-600 dark:bg-amber-950/60 dark:text-amber-300'
     case 'waiting':
-      return 'bg-purple-50 text-purple-600 border-purple-200'
+      return 'bg-purple-50 text-purple-600 dark:bg-violet-950/60 dark:text-violet-300'
     case 'todo':
-      return 'bg-blue-50 text-blue-600 border-blue-200'
+      return 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
     default:
-      return 'bg-gray-50 text-gray-600 border-gray-200'
+      return 'bg-gray-50 text-gray-600 dark:bg-slate-800 dark:text-slate-300'
   }
 }
 

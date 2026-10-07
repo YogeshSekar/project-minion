@@ -842,7 +842,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
                   hasActiveFilters={hasActiveFilters}
                   onClearFilters={clearAllFilters}
                   onQuickAddTask={handleQuickAddTask}
-                  onOpenTaskPanel={() => openTaskModal()}
+                  onOpenTaskPanel={prefill => openTaskModal(prefill, 'create')}
                 />
               </div>
             </div>
@@ -850,7 +850,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
         ) : (
           /* Board View */
           <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden bg-slate-50 p-3 dark:bg-slate-950">
-            <QuickAddRow onQuickAddTask={handleQuickAddTask} onOpenPanel={() => openTaskModal()} projects={projects} embedded />
+            <QuickAddRow onQuickAddTask={handleQuickAddTask} onOpenPanel={prefill => openTaskModal(prefill, 'create')} projects={projects} embedded />
             <div className="min-h-0 flex-1 overflow-hidden">
               <BoardView
                 tasks={allTasks}

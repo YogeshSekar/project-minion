@@ -4,7 +4,6 @@ import {
   CheckSquare,
   FileText,
   FolderKanban,
-  Grid2X2,
   Home,
   Plus,
   Settings,
@@ -19,8 +18,7 @@ const sidebarItems = [
   { id: 'meetings', label: 'Meetings', icon: Users },
   { id: 'divider', type: 'divider' },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
-  { id: 'activities', label: 'Analytics', icon: BarChart3 },
-  { id: 'apps', label: 'Apps', icon: Grid2X2 }
+  { id: 'activities', label: 'Analytics', icon: BarChart3 }
 ]
 
 const CollapsedSidebar = ({ activePage, onPageSelect, onSettingsClick, onProcrastinationClick, onCreateTask, onCreatePage }) => (

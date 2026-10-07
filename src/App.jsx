@@ -19,7 +19,6 @@ import ProjectsPage from './pages/ProjectsPage'
 import MeetingsPage from './pages/MeetingsPage'
 import NotesPage from './pages/NotesPage'
 import CreateNoteModal from './components/CreateNoteModal'
-import AppsPage from './pages/AppsPage'
 import ActivitiesPage from './pages/ActivitiesPage'
 import ProcrastinationBuster from './components/ProcrastinationBuster'
 import { startNotificationScheduler } from './services/notificationService'
@@ -191,8 +190,6 @@ function App() {
         return <NotesPage pageToOpen={pageToOpen} onPageOpened={() => setPageToOpen(null)} openTaskModal={openTaskModal} taskRefreshTrigger={taskRefreshTrigger} />
       case 'activities':
         return <ActivitiesPage runningActivity={runningActivity} onActivityStarted={syncActivityStarted} onActivityStopped={syncActivityStopped} />
-      case 'apps':
-        return <AppsPage />
       default:
         return <HomePage />
     }

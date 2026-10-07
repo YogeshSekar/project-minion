@@ -131,7 +131,7 @@ function TaskCard({
   }
 
   if (compact) {
-    const badgeClass = 'inline-flex h-5 max-w-full items-center gap-1 rounded-full px-2 text-[10px] font-semibold leading-none'
+    const badgeClass = 'inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold leading-none'
 
     return (
       <div
@@ -312,20 +312,20 @@ function TaskCard({
             <span className={`h-1.5 w-1.5 flex-none rounded-full ${getPriorityBgColor(task.priority)}`} title={`${task.priority || 'Medium'} priority`} />
 
             {project && (
-              <span className="inline-flex h-5 min-w-0 flex-none items-center rounded-full bg-accent-surface px-2 text-[10px] font-medium text-accent-text" title={`Project: ${project.title}`}>
+              <span className="inline-flex min-w-0 flex-none items-center rounded-full bg-accent-surface px-1.5 py-px text-[10px] font-medium text-accent-text" title={`Project: ${project.title}`}>
                 <span className="truncate">{project.title}</span>
               </span>
             )}
 
             {dueDateText && (
-              <span className={`inline-flex h-5 flex-none items-center gap-1 rounded-full px-2 text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
+              <span className={`inline-flex flex-none items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`} title={overdue ? 'Overdue' : 'Scheduled date'}>
                 <Calendar className="h-3 w-3 flex-none" />
                 {dueDateText}
               </span>
             )}
 
             {task.is_recurring === 1 && (
-              <span className="inline-flex h-5 flex-none items-center gap-1 rounded-full bg-slate-100 px-2 text-[10px] font-medium text-slate-500" title="Recurring task">
+              <span className="inline-flex flex-none items-center gap-1 rounded-full bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300" title="Recurring task">
                 <RotateCcw className="h-3 w-3 flex-none" />
                 {task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}
               </span>

@@ -181,7 +181,7 @@ const ResizableImage = Node.create({
   },
 })
 
-function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = false, onSave, showToolbar = true, hideScrollbar = false, compact = false, maxImageBytes, onImageError, onPinSelection, pinnedItems = [], onUnpin, pinBusy = false, pageLinkOptions = [], onPinPageLink, onOpenPageLink }) {
+function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = false, onSave, showToolbar = true, hideScrollbar = false, compact = false, compactHint = 'Paste or drop images, or paste a link', compactFooter = null, maxImageBytes, onImageError, onPinSelection, pinnedItems = [], onUnpin, pinBusy = false, pageLinkOptions = [], onPinPageLink, onOpenPageLink }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -425,7 +425,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
     <div className={compact ? 'flex flex-col' : 'h-full flex flex-col'}>
       {/* Toolbar */}
       {showToolbar && !compact && (
-        <div className="flex-none px-4 py-2 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 flex items-center gap-1 flex-wrap">
+        <div className="flex min-h-12 flex-none flex-wrap items-center gap-1 border-b border-accent-border/40 bg-slate-50/90 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/70 [&_button]:rounded-xl">
         {/* History Controls */}
         <button
           onClick={() => editor.chain().focus().undo().run()}
@@ -450,7 +450,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
         <div className="relative" ref={styleDropdownRef}>
           <button
             onClick={() => setIsStyleDropdownOpen(!isStyleDropdownOpen)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+            className="flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text dark:text-slate-300 dark:hover:bg-slate-800"
             title="Text Style"
           >
             <span>{getActiveStyleLabel()}</span>
@@ -862,7 +862,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
       )}
       {/* Editor */}
       <div
-        className={compact ? 'relative max-h-52 overflow-y-auto' : 'relative flex-1 overflow-y-auto'}
+        className={compact ? 'relative max-h-52 overflow-y-auto' : 'relative flex-1 overflow-y-auto bg-white'}
         style={hideScrollbar ? {
           scrollbarWidth: 'none',
           msOverflowStyle: 'none'
@@ -963,12 +963,12 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
               onOpenPageLink(Number(match[1]))
             }
           }}
-          className={compact ? 'prose prose-sm max-w-none px-4 py-2.5 text-slate-800 [&_.ProseMirror]:min-h-[28px] [&_.ProseMirror]:outline-none [&_.ProseMirror_p]:my-0.5 [&_.ProseMirror_a]:text-accent-text [&_.ProseMirror_a]:underline [&_.ProseMirror_img]:max-w-full [&_.ProseMirror_img]:rounded-lg' : `prose prose-sm dark:prose-invert max-w-none p-6 focus:outline-none min-h-[200px] h-full
+          className={compact ? 'prose prose-sm max-w-none px-4 py-2.5 text-slate-800 [&_.ProseMirror]:min-h-[28px] [&_.ProseMirror]:outline-none [&_.ProseMirror_p]:my-0.5 [&_.ProseMirror_a]:text-accent-text [&_.ProseMirror_a]:underline [&_.ProseMirror_img]:max-w-full [&_.ProseMirror_img]:rounded-lg' : `prose prose-sm dark:prose-invert max-w-none p-5 focus:outline-none min-h-[200px] h-full text-slate-800
             prose-p:my-3 prose-p:leading-relaxed prose-p:text-gray-800 prose-p:dark:text-gray-200
             prose-headings:my-4 prose-headings:font-semibold prose-headings:text-gray-900 prose-headings:dark:text-gray-100 prose-headings:tracking-tight
-            prose-h1:text-3xl prose-h1:font-bold prose-h1:mb-4 prose-h1:pb-2 prose-h1:border-b prose-h1:border-gray-200
-            prose-h2:text-2xl prose-h2:font-semibold prose-h2:mb-3 prose-h2:pb-2 prose-h2:border-b prose-h2:border-gray-200
-            prose-h3:text-xl prose-h3:font-semibold prose-h3:mb-2 prose-h3:pb-1 prose-h3:border-b prose-h3:border-gray-200
+            prose-h1:text-2xl prose-h1:font-bold prose-h1:mb-4 prose-h1:pb-2 prose-h1:border-b prose-h1:border-slate-200
+            prose-h2:text-xl prose-h2:font-semibold prose-h2:mb-3 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200
+            prose-h3:text-lg prose-h3:font-semibold prose-h3:mb-2 prose-h3:pb-1 prose-h3:border-b prose-h3:border-slate-200
             prose-ul:my-3 prose-ul:list-disc prose-ul:space-y-2 prose-ul:text-gray-800 prose-ul:dark:text-gray-200
             prose-ol:my-3 prose-ol:list-decimal prose-ol:space-y-2 prose-ol:text-gray-800 prose-ol:dark:text-gray-200
             prose-li:my-1 prose-li:leading-relaxed prose-li:text-gray-800 prose-li:dark:text-gray-200
@@ -984,9 +984,9 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             [&_.ProseMirror]:min-h-[200px] [&_.ProseMirror]:h-full [&_.ProseMirror]:outline-none [&_.ProseMirror]:text-gray-800 [&_.ProseMirror]:dark:text-gray-200
             [&_.ProseMirror]:leading-relaxed [&_.ProseMirror]:font-sans
             [&_.ProseMirror_p]:my-3 [&_.ProseMirror_p]:leading-relaxed
-            [&_.ProseMirror_h1]:text-3xl [&_.ProseMirror_h1]:font-bold [&_.ProseMirror_h1]:mb-4 [&_.ProseMirror_h1]:pb-2 [&_.ProseMirror_h1]:border-b [&_.ProseMirror_h1]:border-gray-200
-            [&_.ProseMirror_h2]:text-2xl [&_.ProseMirror_h2]:font-semibold [&_.ProseMirror_h2]:mb-3 [&_.ProseMirror_h2]:pb-2 [&_.ProseMirror_h2]:border-b [&_.ProseMirror_h2]:border-gray-200
-            [&_.ProseMirror_h3]:text-xl [&_.ProseMirror_h3]:font-semibold [&_.ProseMirror_h3]:mb-2 [&_.ProseMirror_h3]:pb-1 [&_.ProseMirror_h3]:border-b [&_.ProseMirror_h3]:border-gray-200
+            [&_.ProseMirror_h1]:text-2xl [&_.ProseMirror_h1]:font-bold [&_.ProseMirror_h1]:mb-4 [&_.ProseMirror_h1]:pb-2 [&_.ProseMirror_h1]:border-b [&_.ProseMirror_h1]:border-slate-200
+            [&_.ProseMirror_h2]:text-xl [&_.ProseMirror_h2]:font-semibold [&_.ProseMirror_h2]:mb-3 [&_.ProseMirror_h2]:pb-2 [&_.ProseMirror_h2]:border-b [&_.ProseMirror_h2]:border-slate-200
+            [&_.ProseMirror_h3]:text-lg [&_.ProseMirror_h3]:font-semibold [&_.ProseMirror_h3]:mb-2 [&_.ProseMirror_h3]:pb-1 [&_.ProseMirror_h3]:border-b [&_.ProseMirror_h3]:border-slate-200
             [&_.resizable-image-container]:relative [&_.resizable-image-container]:inline-block
             [&_.resize-handle]:absolute [&_.resize-handle]:w-3 [&_.resize-handle]:h-3 [&_.resize-handle]:bg-white [&_.resize-handle]:border-2 [&_.resize-handle]:border-blue-500 [&_.resize-handle]:rounded [&_.resize-handle]:opacity-0 [&_.resize-handle]:hover:opacity-100 [&_.resize-handle]:transition-opacity [&_.resize-handle]:z-10
             [&_.resize-handle-se]:bottom-[-6px] [&_.resize-handle-se]:right-[-6px] [&_.resize-handle-se]:cursor-se-resize
@@ -1003,12 +1003,13 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
         </div>
       </div>
       {showToolbar && compact && (
-        <div className="flex flex-none items-center gap-1 border-t border-slate-200 px-2 py-1.5">
+        <div className="flex min-h-11 flex-none items-center gap-1 border-t border-slate-100 bg-slate-50/70 px-2 py-1.5 dark:border-slate-800 dark:bg-slate-950/35">
       <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={`grid h-7 w-7 place-items-center rounded-md transition-colors ${editor.isActive('bold') ? 'bg-accent-surface text-accent-text' : 'text-slate-500 hover:bg-slate-100'}`} title="Bold" aria-label="Bold"><Bold className="h-4 w-4" /></button>
       <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={`grid h-7 w-7 place-items-center rounded-md transition-colors ${editor.isActive('italic') ? 'bg-accent-surface text-accent-text' : 'text-slate-500 hover:bg-slate-100'}`} title="Italic" aria-label="Italic"><Italic className="h-4 w-4" /></button>
       <button type="button" onClick={handleCompactLink} className="grid h-7 w-7 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-accent-text" title="Add link" aria-label="Add link"><LinkIcon className="h-4 w-4" /></button>
       <button type="button" onClick={handleFileSelect} className="grid h-7 w-7 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-accent-text" title="Add image" aria-label="Add image"><ImagePlus className="h-4 w-4" /></button>
-          <span className="ml-2 text-[11px] text-slate-400">Paste or drop images, or paste a link</span>
+          <span className="ml-2 min-w-0 truncate text-[11px] text-slate-400">{compactHint}</span>
+          {compactFooter && <div className="ml-auto flex-none">{compactFooter}</div>}
         </div>
       )}
     </div>

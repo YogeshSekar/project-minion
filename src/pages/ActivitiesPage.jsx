@@ -35,12 +35,12 @@ function getRange(mode, anchor, customStart, customEnd) {
 }
 
 function StatCard({ icon: Icon, label, value, detail, tone }) {
-  return <div className="rounded-xl border border-slate-200 bg-white p-4"><div className={`grid h-8 w-8 place-items-center rounded-lg ${tone}`}><Icon className="h-4 w-4" /></div><p className="mt-3 text-xs font-medium text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold text-slate-900">{value}</p><p className="mt-1 text-[11px] text-slate-400">{detail}</p></div>
+  return <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div className={`grid h-8 w-8 place-items-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></div><p className="mt-3 text-xs font-medium text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold text-slate-900">{value}</p><p className="mt-1 text-[11px] text-slate-400">{detail}</p></div>
 }
 
 function DetailList({ title, icon: Icon, rows = [], emptyLabel }) {
   const maximum = Math.max(...rows.map(row => row.total_seconds), 1)
-  return <section className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-4 flex items-center gap-2"><Icon className="h-4 w-4 text-accent-text" /><h3 className="text-sm font-semibold text-slate-900">{title}</h3><span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">{rows.length}</span></div>{rows.length ? <div className="space-y-4">{rows.slice(0, 6).map((row, index) => <div key={row.key}><div className="flex items-center gap-2 text-xs"><span className="w-4 text-slate-400">{index + 1}</span><span className="min-w-0 flex-1 truncate font-medium text-slate-700">{row.label}</span><span className="font-semibold tabular-nums text-slate-500">{durationLabel(row.total_seconds * 1000)}</span></div><div className="ml-6 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-accent-solid" style={{ width: `${row.total_seconds / maximum * 100}%` }} /></div></div>)}</div> : <p className="py-5 text-center text-xs text-slate-400">{emptyLabel}</p>}</section>
+  return <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div className="mb-4 flex items-center gap-2"><Icon className="h-4 w-4 text-accent-text" /><h3 className="text-sm font-semibold text-slate-900">{title}</h3><span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">{rows.length}</span></div>{rows.length ? <div className="space-y-4">{rows.slice(0, 6).map((row, index) => <div key={row.key}><div className="flex items-center gap-2 text-xs"><span className="w-4 text-slate-400">{index + 1}</span><span className="min-w-0 flex-1 truncate font-medium text-slate-700">{row.label}</span><span className="font-semibold tabular-nums text-slate-500">{durationLabel(row.total_seconds * 1000)}</span></div><div className="ml-6 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-accent-solid" style={{ width: `${row.total_seconds / maximum * 100}%` }} /></div></div>)}</div> : <p className="py-5 text-center text-xs text-slate-400">{emptyLabel}</p>}</section>
 }
 
 export default function ActivitiesPage() {
@@ -107,13 +107,13 @@ export default function ActivitiesPage() {
     setAnchor(localDate(date))
   }
 
-  return <div className="flex h-full min-h-0 flex-col bg-slate-100 text-slate-900">
-    <div className="flex h-16 flex-none items-center border-b border-slate-200 bg-white">
-      <div className="flex h-16 w-72 flex-none items-center gap-2 border-r border-slate-200 px-3">
+  return <div className="flex h-full min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="flex h-[60px] flex-none items-center border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+      <div className="flex h-[60px] w-[264px] flex-none items-center gap-2 border-r border-slate-200 px-3 dark:border-slate-700">
         <div className="min-w-0"><h2 className="truncate text-sm font-semibold text-slate-900">Workday timeline</h2><p className="mt-0.5 text-[11px] text-slate-400">8:00 AM – 8:00 PM</p></div>
       </div>
-      <div className="flex h-16 min-w-0 flex-1 items-center gap-2 overflow-x-auto px-3 no-scrollbar">
-        <div ref={rangeRailRef} className="relative flex h-10 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1">
+      <div className="flex h-[60px] min-w-0 flex-1 items-center gap-2 overflow-x-auto px-3 no-scrollbar">
+        <div ref={rangeRailRef} className="relative flex h-9 items-center gap-1 rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800">
           <span aria-hidden="true" className={`pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full border border-slate-200 bg-white transition-[transform,width,opacity] duration-300 ease-out ${rangeIndicator.visible ? 'opacity-100' : 'opacity-0'}`} style={{ width: rangeIndicator.width, transform: `translateX(${rangeIndicator.left}px)` }} />
               {RANGE_OPTIONS.map(([id, label]) => <button ref={element => { if (element) rangeRefs.current.set(id, element); else rangeRefs.current.delete(id) }} key={id} onClick={() => setRange(id)} className={`relative z-10 h-8 flex-none rounded-full px-3.5 text-sm font-medium transition-colors duration-300 ${range === id ? 'text-accent-text' : 'text-slate-700 hover:text-slate-900'}`}>{label}</button>)}
         </div>
@@ -130,7 +130,7 @@ export default function ActivitiesPage() {
       </div>
     </div>
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-72 flex-none flex-col border-r border-slate-200 bg-white">
+      <aside className="flex w-[264px] flex-none flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 no-scrollbar">
           <div className="relative pl-14">
             <span className="absolute left-0 top-0 text-[10px] font-semibold tabular-nums text-slate-400">8:00 AM</span>
@@ -138,10 +138,10 @@ export default function ActivitiesPage() {
               {dayTimeline.map((row, index) => {
                 const minutes = Math.round((row.end - row.start) / 60000)
                 const proportionalHeight = Math.max(34, Math.min(112, minutes * 0.32))
-                if (row.type === 'future') return <div key={index} className="rounded-lg bg-slate-50 px-3 py-2 text-[10px] text-slate-300 dark:bg-slate-800 dark:text-slate-500" style={{ minHeight: proportionalHeight }}>Future time</div>
-                if (row.type === 'gap') return <div key={index} className="relative flex flex-col justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/80" style={{ minHeight: proportionalHeight }}><span className="absolute -left-[18px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900" /><p className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-300">{timeLabel(row.start)} – {timeLabel(row.end)}</p><p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">Untracked · {durationLabel(row.end - row.start)}</p></div>
+                if (row.type === 'future') return <div key={index} className="rounded-xl bg-slate-50 px-3 py-2 text-[10px] text-slate-300 dark:bg-slate-800 dark:text-slate-500" style={{ minHeight: proportionalHeight }}>Future time</div>
+                if (row.type === 'gap') return <div key={index} className="relative flex flex-col justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/80" style={{ minHeight: proportionalHeight }}><span className="absolute -left-[18px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900" /><p className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-300">{timeLabel(row.start)} – {timeLabel(row.end)}</p><p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">Untracked · {durationLabel(row.end - row.start)}</p></div>
                 const item = row.item
-                      return <div key={`${item.id}-${index}`} className={`relative flex flex-col justify-center rounded-lg border px-3 py-2 ${item.status === 'running' ? 'border-emerald-200 bg-emerald-50' : item.activity_type === 'meeting' ? 'border-amber-200 bg-amber-50' : 'border-accent-border bg-accent-surface'}`} style={{ minHeight: proportionalHeight }}><span className={`absolute -left-[18px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full ring-2 ring-white ${item.status === 'running' ? 'animate-pulse bg-emerald-500' : item.activity_type === 'meeting' ? 'bg-amber-400' : 'bg-accent-solid'}`} /><p className="truncate text-xs font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-[10px] font-medium tabular-nums text-slate-500">{timeLabel(row.start)} – {timeLabel(row.end)}</p><p className="mt-0.5 text-[10px] text-slate-400">{item.status === 'running' ? 'Running' : durationLabel(row.end - row.start)}</p></div>
+                      return <div key={`${item.id}-${index}`} className={`relative flex flex-col justify-center rounded-xl border px-3 py-2 ${item.status === 'running' ? 'border-emerald-200 bg-emerald-50' : item.activity_type === 'meeting' ? 'border-amber-200 bg-amber-50' : 'border-accent-border bg-accent-surface'}`} style={{ minHeight: proportionalHeight }}><span className={`absolute -left-[18px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full ring-2 ring-white ${item.status === 'running' ? 'animate-pulse bg-emerald-500' : item.activity_type === 'meeting' ? 'bg-amber-400' : 'bg-accent-solid'}`} /><p className="truncate text-xs font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-[10px] font-medium tabular-nums text-slate-500">{timeLabel(row.start)} – {timeLabel(row.end)}</p><p className="mt-0.5 text-[10px] text-slate-400">{item.status === 'running' ? 'Running' : durationLabel(row.end - row.start)}</p></div>
               })}
             </div>
             <span className="mt-2 block text-[10px] font-semibold tabular-nums text-slate-400">8:00 PM</span>
