@@ -4,7 +4,7 @@ import useClickOutside from '../../hooks/useClickOutside'
 const optionValue = option => typeof option === 'object' ? option.value : option
 const optionLabel = option => typeof option === 'object' ? (option.label ?? option.title ?? option.name ?? option.value) : option
 
-function Select({ value, onChange, options = [], placeholder = 'Select…', className = '', triggerClassName = '', menuClassName = '', disabled = false, ariaLabel }) {
+function Select({ value, onChange, options = [], placeholder = 'Select…', className = '', triggerClassName = '', menuClassName = '', disabled = false, ariaLabel, leadingIcon }) {
   const { ref, isOpen, setIsOpen } = useClickOutside()
   const selected = options.find(option => String(optionValue(option)) === String(value))
   const handleSelect = option => {
@@ -15,6 +15,7 @@ function Select({ value, onChange, options = [], placeholder = 'Select…', clas
   return (
     <div ref={ref} className={`relative ${className}`}>
       <button type="button" onClick={() => !disabled && setIsOpen(!isOpen)} disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={isOpen} className={`flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-medium text-slate-700 outline-none transition-colors hover:border-accent-border hover:bg-slate-50 focus-visible:border-accent-focus focus-visible:ring-2 focus-visible:ring-accent-focus/30 disabled:cursor-not-allowed disabled:opacity-50 ${triggerClassName}`}>
+        {leadingIcon}
         <span className="min-w-0 flex-1 truncate">{selected ? optionLabel(selected) : placeholder}</span>
         <ChevronDown className={`h-3.5 w-3.5 flex-none transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>

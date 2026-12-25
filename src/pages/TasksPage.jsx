@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { AlertCircle, ChevronDown, List, LayoutGrid, Filter, ArrowUpDown, Plus, Play, Check, CheckCircle, Calendar, Trash2, Square, Loader2, Inbox, RefreshCw, Search, X, Layers3 } from 'lucide-react'
+import { AlertCircle, ChevronDown, List, LayoutGrid, Filter, ArrowUpDown, Plus, Play, CheckCircle, Calendar, Trash2, Square, Loader2, Inbox, RefreshCw, Search, X, Layers3 } from 'lucide-react'
 import { BoardView } from '../components/BoardView'
 import TaskListView, { QuickAddRow } from '../components/TaskListView'
 import DatePickerField from '../components/DatePickerField'
@@ -67,7 +67,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
   const [sortOption, setSortOption] = useState(() => localStorage.getItem('tasks.sort.option') || 'created_date')
   const [sortDirection, setSortDirection] = useState(() => localStorage.getItem('tasks.sort.direction') || 'desc')
   const [listGroupBy, setListGroupBy] = useState(() => localStorage.getItem('tasks.list.groupBy') || 'date')
-  const [selectedProjects, setSelectedProjects] = useState([])
+  const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [projectSearch, setProjectSearch] = useState('')
   const [focusTaskId, setFocusTaskId] = useState(null)
 
@@ -185,7 +185,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
   }, [taskRefreshTrigger, loadTasks])
 
   // Add a key to force TaskListView re-render when sort changes
-  const listViewKey = `${sortOption}-${sortDirection}-${listGroupBy}-${filterOption}-${customDateStart}-${customDateEnd}-${priorityFilters.join('-')}-${selectedProjects.join('-')}`
+  const listViewKey = `${sortOption}-${sortDirection}-${listGroupBy}-${filterOption}-${customDateStart}-${customDateEnd}-${priorityFilters.join('-')}-${selectedProjectId ?? ''}`
 
   const handleUpdateTask = async (updatedTask) => {
     const response = await updateTask(updatedTask)
@@ -257,7 +257,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
       priority: overrides.priority || priorityFilters[0] || 'medium',
       due_date: null,
       scheduled_date: overrides.scheduled_date !== undefined ? overrides.scheduled_date : scheduledDate,
-      project_id: overrides.project_id !== undefined ? overrides.project_id : selectedProjects[0] || null,
+      project_id: overrides.project_id !== undefined ? overrides.project_id : selectedProjectId,
       is_recurring: 0,
       recurrence_type: null,
       recurrence_interval: 1,
@@ -297,14 +297,14 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
   const loading = tasksLoading || projectsLoading
   const loadError = tasksError || projectsError
   const initialLoading = loading && tasks.length === 0
-  const hasActiveFilters = filterOption !== 'all' || priorityFilters.length > 0 || selectedProjects.length > 0
+  const hasActiveFilters = filterOption !== 'all' || priorityFilters.length > 0 || selectedProjectId !== null
 
   const clearAllFilters = () => {
     setFilterOption('all')
     setPriorityFilters([])
     setCustomDateStart('')
     setCustomDateEnd('')
-    setSelectedProjects([])
+    setSelectedProjectId(null)
   }
 
   const retryLoading = () => {
@@ -371,8 +371,8 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
     }
 
     // Project filter
-    if (selectedProjects.length > 0) {
-      filtered = filtered.filter(t => t.project_id && selectedProjects.includes(t.project_id))
+    if (selectedProjectId !== null) {
+      filtered = filtered.filter(task => task.project_id != null && String(task.project_id) === String(selectedProjectId))
     }
 
     // Priority filter
@@ -461,10 +461,8 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
 
   const orderedProjects = [...projects]
     .filter(project => project.title.toLowerCase().includes(projectSearch.trim().toLowerCase()))
-    .sort((a, b) => {
-      const selectedDifference = Number(selectedProjects.includes(b.id)) - Number(selectedProjects.includes(a.id))
-      return selectedDifference || a.title.localeCompare(b.title)
-    })
+    .sort((a, b) => a.title.localeCompare(b.title))
+  const projectFilterOptions = [{ id: null, title: 'All projects' }, ...orderedProjects]
   const dateFilterLabels = {
     all: 'Any',
     today: 'Today',
@@ -495,9 +493,9 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-slate-200/70 dark:bg-slate-950">
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[264px_minmax(0,1fr)] gap-0 overflow-hidden bg-white">
+      <div className={`grid min-h-0 min-w-0 flex-1 grid-cols-[264px_minmax(0,1fr)] gap-0 overflow-hidden bg-white ${viewMode === 'list' ? 'lg:grid-cols-[264px_minmax(0,1fr)_240px] xl:grid-cols-[264px_minmax(0,1fr)_264px]' : ''}`}>
       {/* Task controls */}
-      <aside className="relative z-40 order-first h-full min-h-0 flex-shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+      <aside className="relative z-40 h-full min-h-0 flex-shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
         <div className="flex h-full min-h-0 flex-col items-stretch overflow-y-auto px-2 py-2 xl:overflow-visible">
           <div className="mb-2">
             <div className="relative grid h-9 w-full grid-cols-2 rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800" role="group" aria-label="Task view">
@@ -509,17 +507,20 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
           <div>
               <div className="flex h-9 items-center justify-between gap-2 px-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Projects</span>
-                {selectedProjects.length > 0 && <button type="button" onClick={() => setSelectedProjects([])} className="text-[11px] font-semibold text-accent-text hover:text-accent-solid-hover">Show all</button>}
               </div>
               <div className="relative flex h-10 items-center px-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent-text" />
                 <input type="search" value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder="Find a project" className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />
               </div>
-              <div className="max-h-52 space-y-1 overflow-y-auto py-1" role="listbox" aria-label="Filter tasks by project">
-                <button type="button" onClick={() => setSelectedProjects([])} className={`flex h-9 w-full items-center gap-2 rounded-xl px-3 text-left text-xs transition-colors ${selectedProjects.length === 0 ? 'bg-accent-surface font-semibold text-accent-text shadow-sm ring-1 ring-inset ring-accent-border/60' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}><span className={`h-2 w-2 rounded-full ${selectedProjects.length === 0 ? 'bg-accent-solid' : 'bg-slate-300'}`} /><span>All projects</span></button>
-                {orderedProjects.map(project => {
-                  const selected = selectedProjects.includes(project.id)
-                  return <button key={project.id} type="button" aria-selected={selected} onClick={() => setSelectedProjects(selected ? selectedProjects.filter(id => id !== project.id) : [...selectedProjects, project.id])} className={`flex h-9 w-full items-center gap-2 rounded-xl px-3 text-left text-xs transition-colors ${selected ? 'bg-accent-surface font-semibold text-accent-text shadow-sm ring-1 ring-inset ring-accent-border/60' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'}`}><span className={`grid h-4 w-4 flex-none place-items-center rounded border ${selected ? 'border-accent-solid bg-accent-solid text-white' : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'}`}>{selected && <Check className="h-3 w-3" />}</span><span className="truncate">{project.title}</span></button>
+              <div className="max-h-52 space-y-1 overflow-y-auto py-1" role="radiogroup" aria-label="Filter tasks by project">
+                {projectFilterOptions.map(project => {
+                  const selected = selectedProjectId === project.id
+                  return (
+                    <label key={project.id ?? 'all'} className={`flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-3 text-xs transition-colors focus-within:ring-2 focus-within:ring-accent-focus ${selected ? 'bg-accent-surface font-semibold text-accent-text shadow-sm ring-1 ring-inset ring-accent-border/60' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'}`}>
+                      <input type="radio" name="task-project-filter" checked={selected} onChange={() => setSelectedProjectId(project.id)} className="h-3.5 w-3.5 flex-none cursor-pointer accent-accent-solid" />
+                      <span className="truncate">{project.title}</span>
+                    </label>
+                  )
                 })}
                 {orderedProjects.length === 0 && <div className="px-2 py-5 text-center text-xs text-slate-400">No projects found</div>}
               </div>
@@ -729,7 +730,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
       </aside>
 
       {/* Main Content */}
-      <main className="relative z-0 order-last flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white xl:order-first dark:bg-slate-900">
+      <main className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-900">
         {initialLoading ? (
           <TasksLoadingState viewMode={viewMode} showDone={showDone} />
         ) : loadError ? (
@@ -837,6 +838,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
           </div>
         )}
       </main>
+      {viewMode === 'list' && <div aria-hidden="true" className="hidden border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 lg:block" />}
       </div>
     </div>
   )
