@@ -10,6 +10,8 @@ import { ACCENT_THEMES } from '../config/accentThemes'
 import { loadSoundPreferences, playSound, saveSoundPreferences } from '../services/soundService'
 
 const fonts = [
+  { id: 'aptos', name: 'Aptos', family: "'Aptos', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" },
+  { id: 'segoe-ui', name: 'Segoe UI', family: "'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" },
   { id: 'inter', name: 'Inter', family: "'Inter', system-ui, sans-serif" },
   { id: 'plus-jakarta', name: 'Plus Jakarta', family: "'Plus Jakarta Sans', system-ui, sans-serif" },
   { id: 'manrope', name: 'Manrope', family: "'Manrope', system-ui, sans-serif" },
@@ -288,7 +290,7 @@ export default function SettingsModal({ isOpen, onClose, theme, setTheme, font, 
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">Interface font</p><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Choose the typeface used throughout the app.</p></div>
                 <select value={font} onChange={event => setFont(event.target.value)} className="h-9 w-40 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition-colors focus:border-accent-focus focus:ring-2 focus:ring-accent-focus/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                  {fonts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {fonts.map(item => <option key={item.id} value={item.id} style={{ fontFamily: item.family }}>{item.name}</option>)}
                 </select>
               </div>
             </div>

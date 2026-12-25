@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { getCurrentDateTime } from './utils/helpers'
 import useTimer from './hooks/useTimer'
 import useTheme from './hooks/useTheme'
@@ -6,6 +6,7 @@ import useModalState from './hooks/useModalState'
 import useTasks from './hooks/useTasks'
 import useProjects from './hooks/useProjects'
 import usePages from './hooks/usePages'
+import useAreas from './hooks/useAreas'
 import useMeetings from './hooks/useMeetings'
 import UnifiedHeader from './components/UnifiedHeader'
 import CollapsedSidebar from './components/CollapsedSidebar'
@@ -18,7 +19,7 @@ import TasksPage from './pages/TasksPage'
 import ProjectsPage from './pages/ProjectsPage'
 import MeetingsPage from './pages/MeetingsPage'
 import NotesPage from './pages/NotesPage'
-import CreateNoteModal from './components/CreateNoteModal'
+import CreatePageDialog from './components/CreatePageDialog'
 import ActivitiesPage from './pages/ActivitiesPage'
 import ProcrastinationBuster from './components/ProcrastinationBuster'
 import { startNotificationScheduler } from './services/notificationService'
@@ -29,6 +30,9 @@ function App() {
   const [activeItem, setActiveItem] = useState('home')
   const [pageToOpen, setPageToOpen] = useState(null)
   const [meetingToOpen, setMeetingToOpen] = useState(null)
+  const [notesDirty, setNotesDirty] = useState(false)
+  const [pendingNavigationPage, setPendingNavigationPage] = useState(null)
+  const pendingNavigationActionRef = useRef(null)
   const [isProcrastinationBusterOpen, setIsProcrastinationBusterOpen] = useState(false)
   // Use hooks
   const { theme, setTheme, font, setFont, accent, setAccent } = useTheme()
@@ -74,7 +78,8 @@ function App() {
   // Data hooks
   const { tasks, createTask, updateTask, deleteTask } = useTasks()
   const { projects, createProject, updateProject, deleteProject, upsertProject } = useProjects()
-  const { pages: searchPages } = usePages()
+  const { pages: searchPages, createPage } = usePages()
+  const { areas } = useAreas()
   const { meetings: searchMeetings } = useMeetings()
   const [taskRefreshTrigger, setTaskRefreshTrigger] = useState(0)
   const projectsPageRef = useRef(null)
@@ -83,8 +88,53 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
 
+  const selectAppPage = useCallback((nextPage, afterNavigate = null) => {
+    if (nextPage !== 'notes' && activeItem === 'notes' && notesDirty) {
+      pendingNavigationActionRef.current = afterNavigate
+      setPendingNavigationPage(nextPage)
+      return false
+    }
+    setActiveItem(nextPage)
+    afterNavigate?.()
+    return true
+  }, [activeItem, notesDirty])
+
+  const cancelPendingNavigation = () => {
+    pendingNavigationActionRef.current = null
+    setPendingNavigationPage(null)
+  }
+
+  const confirmPendingNavigation = () => {
+    const nextPage = pendingNavigationPage
+    const afterNavigate = pendingNavigationActionRef.current
+    pendingNavigationActionRef.current = null
+    setPendingNavigationPage(null)
+    setActiveItem(nextPage)
+    afterNavigate?.()
+  }
+
   useEffect(() => startNotificationScheduler(), [])
   useEffect(() => startBackupScheduler(), [])
+
+  // Open create flows from anywhere in the desktop app.
+  useEffect(() => {
+    const handleCreateShortcut = event => {
+      if (event.defaultPrevented || event.repeat) return
+      if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+
+      const key = event.key.toLowerCase()
+      if (key === 't') {
+        event.preventDefault()
+        if (!isTaskModalOpen) openTaskModal()
+      } else if (key === 'n') {
+        event.preventDefault()
+        if (!isNoteModalOpen) openNoteModal()
+      }
+    }
+
+    document.addEventListener('keydown', handleCreateShortcut)
+    return () => document.removeEventListener('keydown', handleCreateShortcut)
+  }, [isTaskModalOpen, isNoteModalOpen, openTaskModal, openNoteModal])
 
   // Filter tasks due today
   const todayTasks = tasks.filter(task => {
@@ -123,6 +173,15 @@ function App() {
     upsertProject(project)
     window.dispatchEvent(new CustomEvent('projects-change', { detail: project }))
   }
+  const handleCreatePage = async payload => {
+    const response = await createPage(payload)
+    if (response.success && response.data) {
+      closeNoteModal()
+      setPageToOpen(response.data)
+      setActiveItem('notes')
+    }
+    return response
+  }
 
   const renderContent = () => {
     const homeStats = {
@@ -150,12 +209,10 @@ function App() {
             }}
             onActivityStopped={syncActivityStopped}
             runningActivity={runningActivity}
-            trackedTask={trackedTask}
-            onSetFocusTask={setTrackedTask}
             onOpenPage={page => { setPageToOpen(page); setActiveItem('notes') }}
             onOpenPages={() => setActiveItem('notes')}
-            onOpenTasks={() => setActiveItem('tasks')}
-            onOpenMeetings={meeting => { setMeetingToOpen(meeting?.entry_id ? meeting : null); setActiveItem('meetings') }}
+            onOpenTasks={() => selectAppPage('tasks')}
+            onOpenMeetings={meeting => selectAppPage('meetings', () => setMeetingToOpen(meeting?.entry_id ? meeting : null))}
           />
         )
       case 'tasks':
@@ -187,7 +244,7 @@ function App() {
       case 'meetings':
         return <MeetingsPage meetingToOpen={meetingToOpen} onMeetingOpened={() => setMeetingToOpen(null)} onOpenPage={page => { setPageToOpen(page); setActiveItem('notes') }} runningActivity={runningActivity} onActivityStarted={(activity, task) => { syncActivityStarted(activity, task); setIsTimerOpen(false) }} onActivityStopped={syncActivityStopped} />
       case 'notes':
-        return <NotesPage pageToOpen={pageToOpen} onPageOpened={() => setPageToOpen(null)} openTaskModal={openTaskModal} taskRefreshTrigger={taskRefreshTrigger} />
+        return <NotesPage pageToOpen={pageToOpen} onPageOpened={() => setPageToOpen(null)} openTaskModal={openTaskModal} taskRefreshTrigger={taskRefreshTrigger} onDirtyChange={setNotesDirty} />
       case 'activities':
         return <ActivitiesPage runningActivity={runningActivity} onActivityStarted={syncActivityStarted} onActivityStopped={syncActivityStopped} />
       default:
@@ -199,7 +256,7 @@ function App() {
     <div className="flex h-screen overflow-hidden bg-accent-100 dark:bg-accent-950">
       <CollapsedSidebar
         activePage={activeItem}
-        onPageSelect={setActiveItem}
+        onPageSelect={selectAppPage}
         onSettingsClick={openSettings}
         onCreateTask={() => openTaskModal()}
         onCreatePage={openNoteModal}
@@ -213,7 +270,7 @@ function App() {
         {/* Unified Header - Fixed */}
         <UnifiedHeader
         activePage={activeItem}
-        onPageSelect={setActiveItem}
+        onPageSelect={selectAppPage}
         onCreateTask={() => openTaskModal()}
         onCreatePage={openNoteModal}
         onSettingsClick={openSettings}
@@ -238,25 +295,23 @@ function App() {
         searchMeetings={searchMeetings}
         projects={projects}
         onOpenSearchTask={task => {
-          setActiveItem('tasks')
-          openTaskModal(task, 'edit')
+          selectAppPage('tasks', () => openTaskModal(task, 'edit'))
         }}
         onOpenSearchPage={page => {
+          if (activeItem === 'notes' && notesDirty && !window.confirm('You have unsaved changes on this page. Open another page without saving?')) return
           setPageToOpen(page)
           setActiveItem('notes')
         }}
         onOpenSearchProject={project => {
-          setActiveItem('projects')
-          openProjectModal(project, 'edit')
+          selectAppPage('projects', () => openProjectModal(project, 'edit'))
         }}
         onOpenSearchMeeting={meeting => {
-          setMeetingToOpen({
+          selectAppPage('meetings', () => setMeetingToOpen({
             ...meeting,
             entry_id: meeting.outlook_id || undefined,
             subject: meeting.title,
             start: `${meeting.date}T${meeting.start_time || '00:00:00'}`
-          })
-          setActiveItem('meetings')
+          }))
         }}
         />
       
@@ -267,6 +322,19 @@ function App() {
           </main>
         </div>
       </div>
+
+      {pendingNavigationPage && (
+        <div className="fixed inset-0 z-[200] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-[1px]" role="presentation">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="unsaved-navigation-title" aria-describedby="unsaved-navigation-description" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <h2 id="unsaved-navigation-title" className="text-base font-semibold text-slate-900 dark:text-slate-100">Unsaved changes</h2>
+            <p id="unsaved-navigation-description" className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-300">This page has changes that have not been saved. If you leave now, those changes will be lost.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={cancelPendingNavigation} className="h-9 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Stay here</button>
+              <button type="button" onClick={confirmPendingNavigation} className="h-9 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700">Leave without saving</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 🔧 Settings Modal */}
       <SettingsModal
@@ -316,14 +384,13 @@ function App() {
         }}
       />
 
-      {/* 📝 Create Note Modal */}
-      <CreateNoteModal
+      {/* Create page */}
+      <CreatePageDialog
         isOpen={isNoteModalOpen}
         onClose={closeNoteModal}
-        onNoteCreated={() => {
-          // Optional: Refresh notes list if on notes page
-          // or show a success notification
-        }}
+        projects={projects}
+        areas={areas}
+        onCreate={handleCreatePage}
       />
 
       <ProcrastinationBuster

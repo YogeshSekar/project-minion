@@ -37,7 +37,13 @@ pub async fn update_task(pool: &Pool<Sqlite>, req: UpdateTaskRequest) -> Result<
         SET title = ?1, description = ?2, status = ?3, priority = ?4, 
             due_date = ?5, scheduled_date = ?6, project_id = ?7, 
             is_recurring = ?8, recurrence_type = ?9, recurrence_interval = ?10,
-            meeting_id = ?11, updated_at = CURRENT_TIMESTAMP
+            meeting_id = ?11,
+            completed_at = CASE
+                WHEN ?3 = 'completed' AND status <> 'completed' THEN CURRENT_TIMESTAMP
+                WHEN ?3 <> 'completed' THEN NULL
+                ELSE completed_at
+            END,
+            updated_at = CURRENT_TIMESTAMP
         WHERE id = ?12
         RETURNING *
         "#,

@@ -6,8 +6,10 @@ import {
   deleteTask as deleteTaskService
 } from '../services/taskService'
 import { playSound } from '../services/soundService'
+import { notifyEntityChange, useUndo } from '../contexts/UndoContext'
 
 function useTasks() {
+  const { offerUndo, isPending } = useUndo()
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -17,7 +19,7 @@ function useTasks() {
     setError(null)
     const response = await getTasks()
     if (response.success) {
-      setTasks(response.data || [])
+      setTasks((response.data || []).filter(task => !isPending(`task:${task.id}`)))
     } else {
       setError(response.error)
     }
@@ -51,6 +53,16 @@ function useTasks() {
       )
       // Then refresh from server to ensure consistency
       await loadTasks()
+      notifyEntityChange({ entity: 'task', type: 'updated', item: response.data || { ...previousTask, ...payload } })
+      if (payload.status === 'completed' && previousTask?.status !== 'completed') {
+        offerUndo({
+          message: `Completed “${previousTask.title}”`,
+          undo: async () => {
+            const restored = await updateTaskService(previousTask)
+            if (restored.success) notifyEntityChange({ entity: 'task', type: 'updated', item: restored.data || previousTask })
+          }
+        })
+      }
     } else {
       setError(response.error)
     }
@@ -58,14 +70,19 @@ function useTasks() {
   }
 
   const handleDeleteTask = async (id) => {
-    const response = await deleteTaskService(id)
-    if (response.success) {
-      void playSound('delete')
-      await loadTasks()
-    } else {
-      setError(response.error)
-    }
-    return response
+    const task = tasks.find(item => String(item.id) === String(id))
+    if (!task) return { success: false, error: 'Task not found' }
+    const key = `task:${id}`
+    setTasks(current => current.filter(item => String(item.id) !== String(id)))
+    notifyEntityChange({ entity: 'task', type: 'delete-pending', id })
+    void playSound('delete')
+    offerUndo({
+      message: `Deleted “${task.title}”`, pendingKey: key,
+      commit: () => deleteTaskService(id),
+      undo: async () => notifyEntityChange({ entity: 'task', type: 'restored', item: task }),
+      onCommitError: error => { setError(error.message); notifyEntityChange({ entity: 'task', type: 'restored', item: task }) }
+    })
+    return { success: true, data: task }
   }
 
   // TODO: handleCompleteTaskOccurrence function removed during final cleanup
@@ -74,6 +91,20 @@ function useTasks() {
   useEffect(() => {
     loadTasks()
   }, [loadTasks])
+
+  useEffect(() => {
+    const sync = event => {
+      const change = event.detail
+      if (change?.entity !== 'task') return
+      if (change.type === 'delete-pending') setTasks(current => current.filter(item => String(item.id) !== String(change.id)))
+      if (change.type === 'restored' || change.type === 'updated') setTasks(current => {
+        const exists = current.some(item => String(item.id) === String(change.item.id))
+        return exists ? current.map(item => String(item.id) === String(change.item.id) ? change.item : item) : [change.item, ...current]
+      })
+    }
+    window.addEventListener('entity-change', sync)
+    return () => window.removeEventListener('entity-change', sync)
+  }, [])
 
   return {
     tasks,

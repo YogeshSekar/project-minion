@@ -15,6 +15,7 @@ pub struct Task {
     pub recurrence_type: Option<String>,
     pub recurrence_interval: Option<i32>,
     pub meeting_id: Option<String>,
+    pub completed_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }

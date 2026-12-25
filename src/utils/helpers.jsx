@@ -13,13 +13,27 @@ export function getCurrentDateTime() {
 export function formatDate(dateStr) {
   if (!dateStr) return 'No date'
   const date = parseDateWithoutTimezoneShift(dateStr)
+  const relativeLabel = getRelativeDayLabel(date)
+  if (relativeLabel) return relativeLabel
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function formatDateShort(dateStr) {
   if (!dateStr) return ''
   const date = parseDateWithoutTimezoneShift(dateStr)
+  const relativeLabel = getRelativeDayLabel(date)
+  if (relativeLabel) return relativeLabel
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+export function getRelativeDayLabel(value, reference = new Date()) {
+  const date = value instanceof Date ? value : parseDateWithoutTimezoneShift(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const dateKey = formatDateISO(date)
+  const todayKey = formatDateISO(reference)
+  if (dateKey === todayKey) return 'Today'
+  const tomorrow = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate() + 1)
+  return dateKey === formatDateISO(tomorrow) ? 'Tomorrow' : ''
 }
 
 export function formatDateISO(date) {
@@ -306,15 +320,35 @@ export function calculateProjectStats(projects, tasks) {
   }
 }
 
-export function calculateTimeStats(runningActivity) {
-  // For now, return basic stats - can be enhanced with actual time tracking data
-  const hasActiveSession = runningActivity !== null
-  const sessionDuration = hasActiveSession ? 
-    Math.floor((Date.now() - new Date(runningActivity.started_at).getTime()) / 1000 / 60) : 0
-  
+export function calculateTimeStats(runningActivity, activities = [], now = new Date()) {
+  const localDateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const parseActivityDate = value => {
+    if (!value) return null
+    const text = String(value)
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? `${text.replace(' ', 'T')}Z` : text
+    const date = new Date(normalized)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+  const today = localDateKey(now)
+  const completedFocusMinutes = activities.reduce((total, activity) => {
+    if (activity.activity_type !== 'focus_session' || activity.status === 'running') return total
+    const startedAt = parseActivityDate(activity.start_time || activity.started_at)
+    if (!startedAt || localDateKey(startedAt) !== today) return total
+    const minutes = activity.duration_seconds != null
+      ? Number(activity.duration_seconds) / 60
+      : Number(activity.duration_minutes || 0)
+    return total + (Number.isFinite(minutes) ? minutes : 0)
+  }, 0)
+
+  const runningStart = parseActivityDate(runningActivity?.start_time || runningActivity?.started_at)
+  const hasActiveSession = Boolean(runningActivity && runningStart)
+  const sessionDuration = hasActiveSession && localDateKey(runningStart) === today
+    ? Math.max(0, (now.getTime() - runningStart.getTime()) / 60_000)
+    : 0
+
   return {
     hasActiveSession,
-    sessionDuration,
-    totalFocusTime: sessionDuration // In minutes
+    sessionDuration: Math.floor(sessionDuration),
+    totalFocusTime: completedFocusMinutes + sessionDuration
   }
 }

@@ -4,7 +4,7 @@ import {
   sendNotification,
 } from '@tauri-apps/plugin-notification'
 import { getTasks } from './taskService'
-import { getOutlookMeetings, getRunningActivity } from './api'
+import { getRunningActivity } from './api'
 import { playSound } from './soundService'
 
 export const notificationDefaults = {
@@ -28,6 +28,12 @@ const weekdayNumbers = {
 
 let scheduleCheckInProgress = false
 let meetingCache = { date: '', loadedAt: 0, meetings: [] }
+
+// Outlook is queried only by the Meetings screen. Reminder checks reuse the
+// most recently loaded calendar instead of starting Outlook in the background.
+export const cacheOutlookMeetings = (date, meetings) => {
+  meetingCache = { date, loadedAt: Date.now(), meetings: Array.isArray(meetings) ? meetings : [] }
+}
 
 const deliverNotification = options => {
   sendNotification(options)
@@ -161,10 +167,7 @@ const meetingIdentity = meeting => meeting.entry_id || `${meeting.subject || 'me
 
 const loadTodaysMeetings = async now => {
   const today = dateKey(now)
-  if (meetingCache.date === today && now.getTime() - meetingCache.loadedAt < 2 * 60 * 1000) return meetingCache.meetings
-  const meetings = await getOutlookMeetings(today)
-  meetingCache = { date: today, loadedAt: now.getTime(), meetings: Array.isArray(meetings) ? meetings : [] }
-  return meetingCache.meetings
+  return meetingCache.date === today ? meetingCache.meetings : []
 }
 
 const checkMeetingReminders = async (preferences, history, now) => {

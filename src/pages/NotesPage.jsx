@@ -33,6 +33,7 @@ import { getTaskIdsForPage, linkTaskToPage, unlinkTaskFromPage } from '../servic
 import { getPageUpdates, createPageUpdate, updatePageUpdate, deletePageUpdate } from '../services/pageUpdateService'
 import { getPagePins, createPagePin, deletePagePin } from '../services/pagePinService'
 import { hasUpdateContent, sanitizeUpdateHtml } from '../utils/updateContent'
+import { formatDate } from '../utils/helpers'
 
 const pageStatuses = [
   ['draft', 'Draft'],
@@ -79,7 +80,7 @@ const selectedProjectStorageKey = 'pages.selectedProjectId'
 const areaStorageKey = projectId => `pages.selectedAreaId.${projectId}`
 const savedAreaForProject = projectId => localStorage.getItem(areaStorageKey(projectId)) || 'all'
 const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-const formatUpdateDay = value => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const formatUpdateDay = value => formatDate(value)
 const formatUpdateTime = value => new Date(`${value.replace(' ', 'T')}Z`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const pageToDraft = page => ({
   title: page.title,
@@ -90,7 +91,7 @@ const pageToDraft = page => ({
   area_id: page.area_id
 })
 
-function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger = 0 }) {
+function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger = 0, onDirtyChange }) {
   const { projects, loading: projectsLoading } = useProjects()
   const { areas, loading: areasLoading, error: areasError, createArea, deleteArea } = useAreas()
   const { pages, loading: pagesLoading, error: pagesError, loadPages, createPage, updatePage, deletePage } = usePages()
@@ -128,6 +129,9 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   const [pagePins, setPagePins] = useState([])
   const [pinsLoading, setPinsLoading] = useState(false)
   const [pinBusy, setPinBusy] = useState(false)
+  const [imagePreview, setImagePreview] = useState(null)
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false)
+  const pendingDiscardActionRef = useRef(null)
   const activePageIdRef = useRef(null)
   const updateTimelineRef = useRef(null)
   const titleRef = useRef(null)
@@ -135,6 +139,15 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   const sectionRailRef = useRef(null)
   const sectionTabRefs = useRef(new Map())
   const [sectionIndicator, setSectionIndicator] = useState({ left: 0, width: 0, visible: false })
+
+  useEffect(() => {
+    if (!imagePreview) return undefined
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setImagePreview(null)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [imagePreview])
 
   const selectAreaForProject = (projectId, areaId) => {
     setSelectedAreaId(areaId)
@@ -184,6 +197,14 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
       return value && new Date(value).getTime() >= cutoff.getTime()
     })
   }, [updates, updateDateFilter, updateFilterDate])
+  const renderedUpdates = useMemo(
+    () => filteredUpdates.map(item => ({
+      item,
+      safeContent: sanitizeUpdateHtml(item.content)
+    })),
+    [filteredUpdates]
+  )
+  const updateDraftHasContent = useMemo(() => hasUpdateContent(updateDraft), [updateDraft])
 
   useEffect(() => {
     if (areasLoading || !selectedProjectId) return
@@ -314,6 +335,42 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   ))
 
   useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+
+  useEffect(() => {
+    if (!dirty) return undefined
+    const warnBeforeUnload = event => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [dirty])
+
+  const requestDiscard = action => {
+    if (!dirty) {
+      action()
+      return
+    }
+    pendingDiscardActionRef.current = action
+    setShowUnsavedDialog(true)
+  }
+
+  const cancelDiscard = () => {
+    pendingDiscardActionRef.current = null
+    setShowUnsavedDialog(false)
+  }
+
+  const confirmDiscard = () => {
+    const action = pendingDiscardActionRef.current
+    pendingDiscardActionRef.current = null
+    setShowUnsavedDialog(false)
+    action?.()
+  }
+
+  useEffect(() => {
     if (pageToOpen) return
     if (selectedPageId && !visiblePages.some(page => page.id === selectedPageId)) {
       setSelectedPageId(null)
@@ -335,26 +392,28 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   }, [isAddingArea])
 
   const selectPage = page => {
-    if (dirty && !window.confirm('Discard the unsaved changes to this page?')) return
-    setSelectedPageId(page.id)
-    setPageView('content')
-    setDraft(pageToDraft(page))
-    setActionError('')
+    requestDiscard(() => {
+      setSelectedPageId(page.id)
+      setPageView('content')
+      setDraft(pageToDraft(page))
+      setActionError('')
+    })
   }
 
   const openLinkedPage = id => {
     const page = pages.find(item => item.id === id)
     if (!page) { setActionError('Linked page is no longer available'); return }
-    if (dirty && !window.confirm('Discard the unsaved changes to this page?')) return
-    const projectId = page.project_id == null ? 'unassigned' : String(page.project_id)
-    setSelectedProjectId(projectId)
-    localStorage.setItem(selectedProjectStorageKey, projectId)
-    selectAreaForProject(projectId, page.area_id == null ? 'unfiled' : String(page.area_id))
-    setSearch('')
-    setSelectedPageId(page.id)
-    setDraft(pageToDraft(page))
-    setPageView('content')
-    setActionError('')
+    requestDiscard(() => {
+      const projectId = page.project_id == null ? 'unassigned' : String(page.project_id)
+      setSelectedProjectId(projectId)
+      localStorage.setItem(selectedProjectStorageKey, projectId)
+      selectAreaForProject(projectId, page.area_id == null ? 'unfiled' : String(page.area_id))
+      setSearch('')
+      setSelectedPageId(page.id)
+      setDraft(pageToDraft(page))
+      setPageView('content')
+      setActionError('')
+    })
   }
 
   const addTextPin = async text => {
@@ -388,22 +447,24 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
   }
 
   const changeProject = nextProjectId => {
-    if (dirty && !window.confirm('Discard the unsaved changes to this page?')) return
-    setSelectedProjectId(nextProjectId)
-    localStorage.setItem(selectedProjectStorageKey, nextProjectId)
-    setSelectedAreaId(savedAreaForProject(nextProjectId))
-    setSelectedPageId(null)
-    setDraft(null)
-    setSearch('')
-    setActionError('')
+    requestDiscard(() => {
+      setSelectedProjectId(nextProjectId)
+      localStorage.setItem(selectedProjectStorageKey, nextProjectId)
+      setSelectedAreaId(savedAreaForProject(nextProjectId))
+      setSelectedPageId(null)
+      setDraft(null)
+      setSearch('')
+      setActionError('')
+    })
   }
 
   const changeArea = areaId => {
-    if (dirty && !window.confirm('Discard the unsaved changes to this page?')) return
-    selectAreaForProject(selectedProjectId, areaId)
-    setSelectedPageId(null)
-    setDraft(null)
-    setActionError('')
+    requestDiscard(() => {
+      selectAreaForProject(selectedProjectId, areaId)
+      setSelectedPageId(null)
+      setDraft(null)
+      setActionError('')
+    })
   }
 
   const handleCreateArea = async () => {
@@ -488,9 +549,13 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
     if (response.success) {
       const page = response.data
       const nextProjectId = page.project_id == null ? 'unassigned' : String(page.project_id)
+      const pageAreaId = page.area_id == null ? 'unfiled' : String(page.area_id)
+      const pageRemainsInCurrentSection = nextProjectId === selectedProjectId && (
+        selectedAreaId === 'all' || selectedAreaId === pageAreaId
+      )
       setSelectedProjectId(nextProjectId)
       localStorage.setItem(selectedProjectStorageKey, nextProjectId)
-      selectAreaForProject(nextProjectId, 'all')
+      selectAreaForProject(nextProjectId, pageRemainsInCurrentSection ? selectedAreaId : pageAreaId)
       setDraft(pageToDraft(page))
     } else {
       setActionError(response.error || 'Could not save page')
@@ -821,7 +886,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                     ['tasks', 'Tasks', ListTodo, linkedTaskIds.length],
                     ['updates', 'Updates', MessageSquareText, filteredUpdates.length]
                   ].map(([value, label, Icon, count]) => (
-                    <button key={value} type="button" role="tab" aria-selected={pageView === value} onClick={() => setPageView(value)} className={`relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors duration-300 ${pageView === value ? 'text-accent-text' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}>
+                    <button key={value} type="button" role="tab" aria-selected={pageView === value} onClick={() => value === pageView ? undefined : requestDiscard(() => setPageView(value))} className={`relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors duration-300 ${pageView === value ? 'text-accent-text' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}>
                       <Icon className="h-3.5 w-3.5 flex-none" />
                       <span className="truncate">{label}</span>
                       {count !== null && <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${pageView === value ? 'bg-accent-muted text-accent-text' : 'bg-white/70 text-slate-500 dark:bg-slate-700'}`}>{count}</span>}
@@ -834,7 +899,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
               {pageView === 'content' ? (
                 <div key="content" className="page-panel-transition min-h-0 flex-1 bg-white">
                   <div className="h-full w-full bg-white">
-                    <TipTapEditor key={selectedPage.id} content={draft.content} onChange={content => setDraft(current => ({ ...current, content }))} onPinSelection={addTextPin} pinnedItems={pagePins.map(pin => ({ ...pin, displayText: pin.linked_page_id ? pages.find(page => page.id === pin.linked_page_id)?.title || pin.text : pin.text }))} onUnpin={removePagePin} pinBusy={pinBusy || pinsLoading} pageLinkOptions={pages.filter(page => page.id !== selectedPage.id)} onPinPageLink={addPagePin} onOpenPageLink={openLinkedPage} />
+                    <TipTapEditor key={selectedPage.id} content={draft.content} onChange={content => setDraft(current => ({ ...current, content }))} onImageClick={setImagePreview} onPinSelection={addTextPin} pinnedItems={pagePins.map(pin => ({ ...pin, displayText: pin.linked_page_id ? pages.find(page => page.id === pin.linked_page_id)?.title || pin.text : pin.text }))} onUnpin={removePagePin} pinBusy={pinBusy || pinsLoading} pageLinkOptions={pages.filter(page => page.id !== selectedPage.id)} onPinPageLink={addPagePin} onOpenPageLink={openLinkedPage} />
                   </div>
                 </div>
               ) : pageView === 'tasks' ? (
@@ -887,7 +952,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                             {task.priority[0].toUpperCase() + task.priority.slice(1)}
                           </span>
                           <span className="inline-flex h-5 flex-none items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-600">
-                            <CalendarDays className="h-3.5 w-3.5" /> {task.scheduled_date || task.due_date || 'No date'}
+                            <CalendarDays className="h-3.5 w-3.5" /> {task.scheduled_date || task.due_date ? formatDate(task.scheduled_date || task.due_date) : 'No date'}
                           </span>
                           <button type="button" onClick={() => unlinkPageTask(task.id)} disabled={taskActionBusy} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600" title="Unlink task from page" aria-label={`Unlink ${task.title}`}><X className="h-3.5 w-3.5" /></button>
                         </div>
@@ -904,7 +969,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                         <p className="py-8 text-center text-sm text-slate-500">Loading updates…</p>
                       ) : filteredUpdates.length ? (
                         <div className="space-y-5 pb-4">
-                          {filteredUpdates.map(item => (
+                          {renderedUpdates.map(({ item, safeContent }) => (
                             <article key={item.id} className="group flex items-start gap-3">
                             <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-accent-solid text-xs font-bold text-accent-foreground shadow-sm">U</span>
                               <div className="min-w-0 max-w-[82%]">
@@ -914,7 +979,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                                   {item.updated_at !== item.created_at && <span>· Edited</span>}
                                 </div>
                                 <div className="w-fit max-w-full rounded-2xl rounded-tl-md border border-accent-border bg-accent-surface/55 px-4 py-3 shadow-sm transition-colors hover:bg-accent-surface/75">
-                              <div className="prose prose-sm max-w-none break-words text-slate-800 prose-p:my-1 prose-a:text-accent-text prose-a:underline prose-img:max-w-full prose-img:rounded-lg" dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(item.content) }} />
+                              <div className="prose prose-sm max-w-none break-words text-slate-800 prose-p:my-1 prose-a:text-accent-text prose-a:underline prose-img:max-w-full prose-img:cursor-zoom-in prose-img:rounded-lg" onClick={event => { const image = event.target.closest?.('img'); if (image) setImagePreview({ src: image.src, alt: image.alt || 'Update image' }) }} dangerouslySetInnerHTML={{ __html: safeContent }} />
                                 </div>
                                 <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                                 <button type="button" onClick={() => startEditingUpdate(item)} disabled={updateBusy} className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-slate-500 hover:text-accent-text disabled:opacity-40" title="Edit update"><Pencil className="h-3 w-3" /> Edit</button>
@@ -939,7 +1004,7 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
                     <div className="w-full">
                   {editingUpdateId && <div className="mb-2 flex items-center justify-between text-xs font-medium text-accent-text"><span>Editing update</span><button type="button" onClick={stopEditingUpdate} className="rounded-xl px-2 py-1 text-slate-500 hover:bg-white hover:text-slate-800">Cancel edit</button></div>}
                   <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm transition-all focus-within:border-accent-border focus-within:shadow-md focus-within:ring-2 focus-within:ring-accent-focus/20 dark:border-slate-700 dark:bg-slate-900" onKeyDownCapture={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); saveUpdate() } }}>
-                        <TipTapEditor key={`${selectedPage.id}-${editingUpdateId || 'new'}`} content={updateDraft} onChange={setUpdateDraft} compact compactHint={updateError || 'Paste or drop images up to 5 MB, or paste a link · Ctrl+Enter to post'} compactFooter={<button type="button" onClick={saveUpdate} disabled={updateBusy || !hasUpdateContent(updateDraft)} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent-solid px-3 text-xs font-semibold text-accent-foreground shadow-sm transition-all hover:bg-accent-solid-hover hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-3.5 w-3.5" />{updateBusy ? 'Saving…' : editingUpdateId ? 'Save changes' : 'Post update'}</button>} maxImageBytes={5 * 1024 * 1024} onImageError={setUpdateError} />
+                        <TipTapEditor key={`${selectedPage.id}-${editingUpdateId || 'new'}`} content={updateDraft} onChange={setUpdateDraft} compact compactHint={updateError || 'Paste or drop images up to 5 MB, or paste a link · Ctrl+Enter to post'} compactFooter={<button type="button" onClick={saveUpdate} disabled={updateBusy || !updateDraftHasContent} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent-solid px-3 text-xs font-semibold text-accent-foreground shadow-sm transition-all hover:bg-accent-solid-hover hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-3.5 w-3.5" />{updateBusy ? 'Saving…' : editingUpdateId ? 'Save changes' : 'Post update'}</button>} maxImageBytes={5 * 1024 * 1024} onImageError={setUpdateError} onImageClick={setImagePreview} />
                       </div>
                     </div>
                   </div>
@@ -955,6 +1020,24 @@ function NotesPage({ pageToOpen, onPageOpened, openTaskModal, taskRefreshTrigger
           )}
         </main>
       </div>
+      {showUnsavedDialog && (
+        <div className="fixed inset-0 z-[220] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-[1px]" role="presentation">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="notes-unsaved-title" aria-describedby="notes-unsaved-description" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <h2 id="notes-unsaved-title" className="text-base font-semibold text-slate-900 dark:text-slate-100">Unsaved changes</h2>
+            <p id="notes-unsaved-description" className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-300">This page has changes that have not been saved. If you leave the editor now, those changes will be lost.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={cancelDiscard} className="h-9 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Stay here</button>
+              <button type="button" onClick={confirmDiscard} className="h-9 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700">Leave without saving</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {imagePreview && (
+        <div role="dialog" aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[240] flex items-center justify-center bg-slate-950/85 p-6 backdrop-blur-sm" onClick={() => setImagePreview(null)}>
+          <button type="button" onClick={() => setImagePreview(null)} className="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Close image preview"><X className="h-5 w-5" /></button>
+          <img src={imagePreview.src} alt={imagePreview.alt} className="max-h-[90vh] max-w-[94vw] rounded-lg object-contain shadow-2xl" onClick={event => event.stopPropagation()} />
+        </div>
+      )}
       </div>
     </div>
   )

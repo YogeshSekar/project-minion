@@ -4,11 +4,8 @@ import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import { Underline } from '@tiptap/extension-underline'
 import { Highlight } from '@tiptap/extension-highlight'
-import { Table } from '@tiptap/extension-table'
-import { TableRow } from '@tiptap/extension-table-row'
-import { TableCell } from '@tiptap/extension-table-cell'
-import { TableHeader } from '@tiptap/extension-table-header'
-import { Node, mergeAttributes } from '@tiptap/core'
+import Image from '@tiptap/extension-image'
+import { TableKit } from '@tiptap/extension-table'
 import { useEffect, useCallback, useState, useRef } from 'react'
 import { 
   Bold, 
@@ -30,162 +27,10 @@ import {
   Table as TableIcon
 } from 'lucide-react'
 
-// Custom Resizable Image Extension - replaces the default Image extension
-const ResizableImage = Node.create({
-  name: 'image',
-  group: 'block',
-  atom: true,
-  draggable: true,
-  
-  addAttributes() {
-    return {
-      src: { 
-        default: null,
-        parseHTML: element => element.getAttribute('src'),
-      },
-      alt: { 
-        default: null,
-        parseHTML: element => element.getAttribute('alt'),
-      },
-      title: { 
-        default: null,
-        parseHTML: element => element.getAttribute('title'),
-      },
-      width: { 
-        default: '100%',
-        parseHTML: element => {
-          // Try to get width from style or width attribute
-          const style = element.getAttribute('style')
-          if (style) {
-            const widthMatch = style.match(/width:\s*([^;]+)/)
-            if (widthMatch) return widthMatch[1].trim()
-          }
-          return element.getAttribute('width') || '100%'
-        },
-      },
-      height: { 
-        default: 'auto',
-        parseHTML: element => element.getAttribute('height') || 'auto',
-      },
-    }
-  },
-  
-  parseHTML() {
-    return [{ 
-      tag: 'img[src]',
-      getAttrs: element => {
-        // Only parse images - let ResizableImage handle everything
-        return {
-          src: element.getAttribute('src'),
-          alt: element.getAttribute('alt'),
-          title: element.getAttribute('title'),
-          width: (() => {
-            const style = element.getAttribute('style')
-            if (style) {
-              const widthMatch = style.match(/width:\s*([^;]+)/)
-              if (widthMatch) return widthMatch[1].trim()
-            }
-            return element.getAttribute('width') || '100%'
-          })(),
-          height: element.getAttribute('height') || 'auto',
-        }
-      }
-    }]
-  },
-  
-  renderHTML({ HTMLAttributes }) {
-    return ['img', mergeAttributes(HTMLAttributes, {
-      style: `width: ${HTMLAttributes.width || '100%'}; height: ${HTMLAttributes.height || 'auto'}; max-width: 100%;`
-    })]
-  },
-  addNodeView() {
-    return ({ node, editor, getPos }) => {
-      const container = document.createElement('div')
-      container.className = 'resizable-image-container relative inline-block group'
-      container.style.width = node.attrs.width || '100%'
-      container.style.maxWidth = '100%'
-      
-      const img = document.createElement('img')
-      img.src = node.attrs.src
-      img.alt = node.attrs.alt || ''
-      img.className = 'rounded-lg cursor-pointer'
-      img.style.width = '100%'
-      img.style.height = 'auto'
-      img.style.display = 'block'
-      
-      // Resize handles
-      const handles = ['se', 'sw', 'ne', 'nw']
-      handles.forEach(handle => {
-        const handleEl = document.createElement('div')
-        handleEl.className = `resize-handle resize-handle-${handle} absolute w-3 h-3 bg-white border-2 border-blue-500 rounded opacity-0 group-hover:opacity-100 transition-opacity`
-        handleEl.style.cursor = `${handle}-resize`
-        
-        // Position handles
-        if (handle.includes('n')) handleEl.style.top = '-6px'
-        if (handle.includes('s')) handleEl.style.bottom = '-6px'
-        if (handle.includes('w')) handleEl.style.left = '-6px'
-        if (handle.includes('e')) handleEl.style.right = '-6px'
-        
-        let isResizing = false
-        let startX, startY, startWidth
-        
-        handleEl.addEventListener('mousedown', (e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          isResizing = true
-          startX = e.clientX
-          startY = e.clientY
-          startWidth = container.offsetWidth
-          
-          const onMouseMove = (e) => {
-            if (!isResizing) return
-            const deltaX = e.clientX - startX
-            const newWidth = Math.max(50, startWidth + deltaX)
-            container.style.width = `${newWidth}px`
-          }
-          
-          const onMouseUp = () => {
-            if (isResizing) {
-              isResizing = false
-              const pos = getPos()
-              if (pos !== undefined) {
-                editor.chain().focus().setNodeSelection(pos).updateAttributes('image', { 
-                  width: container.style.width 
-                }).run()
-              }
-            }
-            document.removeEventListener('mousemove', onMouseMove)
-            document.removeEventListener('mouseup', onMouseUp)
-          }
-          
-          document.addEventListener('mousemove', onMouseMove)
-          document.addEventListener('mouseup', onMouseUp)
-        })
-        
-        container.appendChild(handleEl)
-      })
-      
-      container.appendChild(img)
-      
-      // Click to select
-      container.addEventListener('click', (e) => {
-        e.preventDefault()
-        const pos = getPos()
-        if (pos !== undefined) {
-          editor.chain().focus().setNodeSelection(pos).run()
-        }
-      })
-      
-      return { dom: container }
-    }
-  },
-})
-
-function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = false, onSave, showToolbar = true, hideScrollbar = false, compact = false, compactHint = 'Paste or drop images, or paste a link', compactFooter = null, maxImageBytes, onImageError, onPinSelection, pinnedItems = [], onUnpin, pinBusy = false, pageLinkOptions = [], onPinPageLink, onOpenPageLink }) {
+function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = false, onSave, showToolbar = true, hideScrollbar = false, compact = false, compactHint = 'Paste or drop images, or paste a link', compactFooter = null, maxImageBytes, onImageError, onImageClick, onPinSelection, pinnedItems = [], onUnpin, pinBusy = false, pageLinkOptions = [], onPinPageLink, onOpenPageLink }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        // Disable the image in StarterKit so we can use our custom one
         bulletList: true,
         orderedList: true,
         listItem: true,
@@ -201,9 +46,16 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
         gapcursor: true,
         hardBreak: true,
       }),
-      ResizableImage.configure({
+      Image.configure({
         allowBase64: true,
         inline: false,
+        resize: {
+          enabled: true,
+          directions: ['bottom-right'],
+          minWidth: 80,
+          minHeight: 40,
+          alwaysPreserveAspectRatio: true,
+        },
       }),
       Link.configure({
         openOnClick: false,
@@ -213,12 +65,16 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
       Highlight.configure({
         multicolor: true,
       }),
-      Table.configure({
-        resizable: true,
+      TableKit.configure({
+        table: {
+          resizable: true,
+          allowTableNodeSelection: true,
+          lastColumnResizable: true,
+        },
+        tableCell: {},
+        tableHeader: {},
+        tableRow: {},
       }),
-      TableRow,
-      TableHeader,
-      TableCell,
     ],
     content: content || '<p></p>',
     editable,
@@ -252,6 +108,13 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
   const [pinNewPageLink, setPinNewPageLink] = useState(false)
   const pageLinkRef = useRef(null)
   const pageLinkSelectionRef = useRef(null)
+
+  const openTableMenu = () => setIsTableDropdownOpen(value => !value)
+
+  const runTableCommand = command => {
+    command(editor.chain().focus()).run()
+    setIsTableDropdownOpen(false)
+  }
 
   // Close dropdowns on click outside
   useEffect(() => {
@@ -297,7 +160,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             if (base64) {
               editor.chain().focus().insertContent({
                 type: 'image',
-                attrs: { src: base64, width: '400px' }
+                attrs: { src: base64, width: 400 }
               }).run()
             }
           }
@@ -326,7 +189,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             if (base64) {
               editor.chain().focus().insertContent({
                 type: 'image',
-                attrs: { src: base64, width: '400px' }
+                attrs: { src: base64, width: 400 }
               }).run()
             }
           }
@@ -357,7 +220,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             if (base64) {
               editor.chain().focus().insertContent({
                 type: 'image',
-                attrs: { src: base64, width: '400px' }
+                attrs: { src: base64, width: 400 }
               }).run()
             }
           }
@@ -694,7 +557,9 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
         {/* Table Operations */}
         <div className="relative" ref={tableDropdownRef}>
           <button
-            onClick={() => setIsTableDropdownOpen(!isTableDropdownOpen)}
+            type="button"
+            onMouseDown={event => event.preventDefault()}
+            onClick={openTableMenu}
             className={`p-1.5 rounded transition-colors ${
               editor.isActive('table')
                 ? 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300'
@@ -709,10 +574,9 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             <div className="absolute right-0 mt-1 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 z-50">
               {!editor.isActive('table') ? (
                 <button
-                  onClick={() => {
-                    editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-                    setIsTableDropdownOpen(false)
-                  }}
+                  type="button"
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={() => runTableCommand(chain => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))}
                   className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center gap-2"
                 >
                   <TableIcon className="w-4 h-4 opacity-60" />
@@ -724,28 +588,25 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
                     Columns
                   </div>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().addColumnBefore().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.addColumnBefore())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Add Column Left
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().addColumnAfter().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.addColumnAfter())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Add Column Right
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().deleteColumn().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.deleteColumn())}
                     className="w-full text-left px-3 py-1 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   >
                     Delete Column
@@ -756,28 +617,25 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
                     Rows
                   </div>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().addRowBefore().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.addRowBefore())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Add Row Above
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().addRowAfter().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.addRowAfter())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Add Row Below
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().deleteRow().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.deleteRow())}
                     className="w-full text-left px-3 py-1 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   >
                     Delete Row
@@ -788,19 +646,17 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
                     Merge / Split
                   </div>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().mergeCells().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.mergeCells())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Merge Cells
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().splitCell().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.splitCell())}
                     className="w-full text-left px-3 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Split Cell
@@ -808,19 +664,17 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
 
                   <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
                   <button
-                    onClick={() => {
-                      editor.chain().focus().toggleHeaderRow().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.toggleHeaderRow())}
                     className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     Toggle Header Row
                   </button>
                   <button
-                    onClick={() => {
-                      editor.chain().focus().deleteTable().run()
-                      setIsTableDropdownOpen(false)
-                    }}
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => runTableCommand(chain => chain.deleteTable())}
                     className="w-full text-left px-3 py-1.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors font-medium"
                   >
                     Delete Table
@@ -956,6 +810,12 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
         <EditorContent
           editor={editor}
           onClickCapture={event => {
+            const image = event.target.closest?.('img')
+            if (image && onImageClick) {
+              event.preventDefault()
+              onImageClick({ src: image.src, alt: image.alt || 'Page image' })
+              return
+            }
             const link = event.target.closest?.('a[href]')
             const match = link?.getAttribute('href')?.match(/^https:\/\/project-minion\.local\/page\/(\d+)$/)
             if (match && onOpenPageLink) {
@@ -963,7 +823,7 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
               onOpenPageLink(Number(match[1]))
             }
           }}
-          className={compact ? 'prose prose-sm max-w-none px-4 py-2.5 text-slate-800 [&_.ProseMirror]:min-h-[28px] [&_.ProseMirror]:outline-none [&_.ProseMirror_p]:my-0.5 [&_.ProseMirror_a]:text-accent-text [&_.ProseMirror_a]:underline [&_.ProseMirror_img]:max-w-full [&_.ProseMirror_img]:rounded-lg' : `prose prose-sm dark:prose-invert max-w-none p-5 focus:outline-none min-h-[200px] h-full text-slate-800
+          className={compact ? `prose prose-sm max-w-none select-text px-4 py-2.5 text-slate-800 [&_.ProseMirror]:min-h-[28px] [&_.ProseMirror]:select-text [&_.ProseMirror]:outline-none [&_.ProseMirror>*:first-child]:mt-0 [&_.ProseMirror_p]:my-0.5 [&_.ProseMirror_a]:text-accent-text [&_.ProseMirror_a]:underline [&_.ProseMirror_img]:max-w-full [&_.ProseMirror_img]:rounded-lg ${onImageClick ? '[&_.ProseMirror_img]:cursor-zoom-in' : ''}` : `prose prose-sm dark:prose-invert max-w-none select-text p-5 focus:outline-none min-h-[200px] h-full text-slate-800
             prose-p:my-3 prose-p:leading-relaxed prose-p:text-gray-800 prose-p:dark:text-gray-200
             prose-headings:my-4 prose-headings:font-semibold prose-headings:text-gray-900 prose-headings:dark:text-gray-100 prose-headings:tracking-tight
             prose-h1:text-2xl prose-h1:font-bold prose-h1:mb-4 prose-h1:pb-2 prose-h1:border-b prose-h1:border-slate-200
@@ -981,19 +841,15 @@ function TipTapEditor({ content, onChange, editable = true, moveCursorToEnd = fa
             prose-strong:font-semibold prose-strong:text-gray-900 prose-strong:dark:text-gray-100
             prose-em:italic prose-em:text-gray-700 prose-em:dark:text-gray-300
             prose-a:text-blue-600 prose-a:hover:text-blue-700 prose-a:underline prose-a:dark:text-blue-400
-            [&_.ProseMirror]:min-h-[200px] [&_.ProseMirror]:h-full [&_.ProseMirror]:outline-none [&_.ProseMirror]:text-gray-800 [&_.ProseMirror]:dark:text-gray-200
+            [&_.ProseMirror]:min-h-[200px] [&_.ProseMirror]:h-full [&_.ProseMirror]:select-text [&_.ProseMirror]:outline-none [&_.ProseMirror]:text-gray-800 [&_.ProseMirror]:dark:text-gray-200
+            [&_.ProseMirror>*:first-child]:mt-0
             [&_.ProseMirror]:leading-relaxed [&_.ProseMirror]:font-sans
             [&_.ProseMirror_p]:my-3 [&_.ProseMirror_p]:leading-relaxed
             [&_.ProseMirror_h1]:text-2xl [&_.ProseMirror_h1]:font-bold [&_.ProseMirror_h1]:mb-4 [&_.ProseMirror_h1]:pb-2 [&_.ProseMirror_h1]:border-b [&_.ProseMirror_h1]:border-slate-200
             [&_.ProseMirror_h2]:text-xl [&_.ProseMirror_h2]:font-semibold [&_.ProseMirror_h2]:mb-3 [&_.ProseMirror_h2]:pb-2 [&_.ProseMirror_h2]:border-b [&_.ProseMirror_h2]:border-slate-200
             [&_.ProseMirror_h3]:text-lg [&_.ProseMirror_h3]:font-semibold [&_.ProseMirror_h3]:mb-2 [&_.ProseMirror_h3]:pb-1 [&_.ProseMirror_h3]:border-b [&_.ProseMirror_h3]:border-slate-200
-            [&_.resizable-image-container]:relative [&_.resizable-image-container]:inline-block
-            [&_.resize-handle]:absolute [&_.resize-handle]:w-3 [&_.resize-handle]:h-3 [&_.resize-handle]:bg-white [&_.resize-handle]:border-2 [&_.resize-handle]:border-blue-500 [&_.resize-handle]:rounded [&_.resize-handle]:opacity-0 [&_.resize-handle]:hover:opacity-100 [&_.resize-handle]:transition-opacity [&_.resize-handle]:z-10
-            [&_.resize-handle-se]:bottom-[-6px] [&_.resize-handle-se]:right-[-6px] [&_.resize-handle-se]:cursor-se-resize
-            [&_.resize-handle-sw]:bottom-[-6px] [&_.resize-handle-sw]:left-[-6px] [&_.resize-handle-sw]:cursor-sw-resize
-            [&_.resize-handle-ne]:top-[-6px] [&_.resize-handle-ne]:right-[-6px] [&_.resize-handle-ne]:cursor-ne-resize
-            [&_.resize-handle-nw]:top-[-6px] [&_.resize-handle-nw]:left-[-6px] [&_.resize-handle-nw]:cursor-nw-resize
-            [&_mark]:bg-yellow-200 [&_mark]:dark:bg-yellow-800/50 [&_mark]:rounded [&_mark]:px-0.5`}
+            [&_mark]:bg-yellow-200 [&_mark]:dark:bg-yellow-800/50 [&_mark]:rounded [&_mark]:px-0.5
+            ${onImageClick ? '[&_.ProseMirror_img]:cursor-zoom-in' : ''}`}
         />
         {/* Drop zone indicator */}
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-0 transition-opacity">

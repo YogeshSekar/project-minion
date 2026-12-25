@@ -189,6 +189,90 @@ html, body, #root {
   height: 100%;
 }
 
+/* Tiptap TableKit's document structure and interaction states. */
+.ProseMirror .tableWrapper {
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+.ProseMirror table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow: hidden;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 5rem;
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+  border: 1px solid rgb(var(--ui-border-strong));
+  text-align: left;
+}
+
+.ProseMirror th {
+  background: rgb(var(--ui-surface-muted));
+  color: rgb(var(--ui-text-soft));
+  font-weight: 600;
+}
+
+.ProseMirror td > :first-child,
+.ProseMirror th > :first-child {
+  margin-top: 0;
+}
+
+.ProseMirror td > :last-child,
+.ProseMirror th > :last-child {
+  margin-bottom: 0;
+}
+
+.ProseMirror .selectedCell::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: rgb(var(--accent-200) / 0.38);
+}
+
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+  background: rgb(var(--accent-solid));
+}
+
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+.ProseMirror [data-resize-container] {
+  max-width: 100%;
+}
+
+.ProseMirror [data-resize-wrapper] img {
+  display: block;
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+
+.ProseMirror [data-resize-handle] {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid rgb(var(--accent-solid));
+  border-radius: 9999px;
+  background: rgb(var(--ui-surface));
+  cursor: nwse-resize;
+  transform: translate(50%, 50%);
+}
+
 .app {
   @apply min-h-screen;
 }

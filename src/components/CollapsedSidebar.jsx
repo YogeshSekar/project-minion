@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { invoke } from '@tauri-apps/api/core'
 import {
   BarChart3,
   CheckSquare,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react'
 
 const sidebarItems = [
+  { id: 'create', label: 'Create new', icon: Plus, type: 'create' },
   { id: 'home', label: 'Home', icon: Home },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'notes', label: 'Pages', icon: FileText },
@@ -21,22 +24,63 @@ const sidebarItems = [
   { id: 'activities', label: 'Analytics', icon: BarChart3 }
 ]
 
-const CollapsedSidebar = ({ activePage, onPageSelect, onSettingsClick, onProcrastinationClick, onCreateTask, onCreatePage }) => (
-  <aside className="relative z-[60] flex h-screen w-12 flex-none flex-col bg-accent-100 text-slate-500 dark:bg-accent-950 dark:text-slate-400" aria-label="Main navigation">
-    <div className="group/create relative flex h-12 flex-none items-center justify-center">
-      <button type="button" className="grid h-9 w-9 place-items-center rounded-xl bg-accent-solid text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" title="Create new" aria-label="Create new" aria-haspopup="menu">
-        <Plus className="h-4 w-4 transition-transform duration-200 group-hover/create:rotate-45 group-focus-within/create:rotate-45" strokeWidth={2.5} />
-      </button>
-      <div className="invisible absolute left-full top-1 z-[120] w-46 pl-2 opacity-0 transition-[opacity,visibility] duration-150 group-hover/create:visible group-hover/create:opacity-100 group-focus-within/create:visible group-focus-within/create:opacity-100">
-        <div className="w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Create new">
-          <button type="button" role="menuitem" onClick={onCreateTask} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text"><CheckSquare className="h-4 w-4" />New task</button>
-          <button type="button" role="menuitem" onClick={onCreatePage} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text"><FileText className="h-4 w-4" />New page</button>
-        </div>
-      </div>
-    </div>
-    <nav className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-2 no-scrollbar">
+const CollapsedSidebar = ({ activePage, onPageSelect, onSettingsClick, onProcrastinationClick, onCreateTask, onCreatePage }) => {
+  const [userName, setUserName] = useState('User')
+  const [createMenuOpen, setCreateMenuOpen] = useState(false)
+  const createButtonRef = useRef(null)
+  const createPopupRef = useRef(null)
+  const createCloseTimerRef = useRef(null)
+
+  const openCreateMenu = () => {
+    if (createCloseTimerRef.current) window.clearTimeout(createCloseTimerRef.current)
+    createCloseTimerRef.current = null
+    setCreateMenuOpen(true)
+  }
+
+  const scheduleCreateMenuClose = () => {
+    if (createCloseTimerRef.current) window.clearTimeout(createCloseTimerRef.current)
+    createCloseTimerRef.current = window.setTimeout(() => setCreateMenuOpen(false), 180)
+  }
+
+  useEffect(() => {
+    invoke('get_windows_username')
+      .then(name => { if (typeof name === 'string' && name.trim()) setUserName(name.trim()) })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!createMenuOpen) return undefined
+    const closeMenu = event => {
+      if (!createButtonRef.current?.contains(event.target) && !createPopupRef.current?.contains(event.target)) setCreateMenuOpen(false)
+    }
+    document.addEventListener('mousedown', closeMenu)
+    return () => document.removeEventListener('mousedown', closeMenu)
+  }, [createMenuOpen])
+
+  useEffect(() => () => {
+    if (createCloseTimerRef.current) window.clearTimeout(createCloseTimerRef.current)
+  }, [])
+
+  return <aside className="relative z-[60] flex h-screen w-12 flex-none flex-col bg-accent-100 text-slate-500 dark:bg-accent-950 dark:text-slate-400" aria-label="Main navigation">
+    <button type="button" onClick={() => onPageSelect?.('home')} className="absolute left-3 top-0 z-[70] flex h-12 items-center whitespace-nowrap text-sm font-medium text-slate-700 hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus dark:text-slate-200" aria-label="Open Minion home">
+      Hello, {userName}
+    </button>
+    <nav className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-visible px-1 pb-2 pt-14">
       {sidebarItems.map(item => {
         if (item.type === 'divider') return <div key={item.id} className="my-1 h-px w-8 flex-none bg-accent-200/80 dark:bg-accent-800/80" aria-hidden="true" />
+        if (item.type === 'create') return (
+          <div key={item.id} ref={createButtonRef} onMouseEnter={openCreateMenu} onMouseLeave={scheduleCreateMenuClose} className="relative flex-none">
+            <button type="button" onClick={() => setCreateMenuOpen(open => !open)} className="grid h-9 w-9 place-items-center rounded-xl bg-accent-solid text-accent-foreground shadow-sm transition-colors hover:bg-accent-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" title="Create new" aria-label="Create new" aria-haspopup="menu" aria-expanded={createMenuOpen}>
+              <Plus className={`h-4 w-4 transition-transform duration-200 ${createMenuOpen ? 'rotate-45' : ''}`} strokeWidth={2.5} />
+            </button>
+            {createMenuOpen && createPortal(<div ref={createPopupRef} onMouseEnter={openCreateMenu} onMouseLeave={scheduleCreateMenuClose} className="fixed left-12 top-14 w-46 pl-2" style={{ zIndex: 9999 }}>
+              <div className="w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl" role="menu" aria-label="Create new">
+                <button type="button" role="menuitem" onClick={() => { setCreateMenuOpen(false); onCreateTask?.() }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text"><CheckSquare className="h-4 w-4" /><span className="flex-1">New task</span><kbd className="text-[9px] font-semibold text-slate-400">Ctrl+T</kbd></button>
+                <button type="button" role="menuitem" onClick={() => { setCreateMenuOpen(false); onCreatePage?.() }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-accent-surface hover:text-accent-text"><FileText className="h-4 w-4" /><span className="flex-1">New page</span><kbd className="text-[9px] font-semibold text-slate-400">Ctrl+N</kbd></button>
+              </div>
+            </div>, document.body)}
+          </div>
+        )
         const Icon = item.icon
         const isActive = activePage === item.id
         return (
@@ -87,6 +131,6 @@ const CollapsedSidebar = ({ activePage, onPageSelect, onSettingsClick, onProcras
       </div>
     </div>
   </aside>
-)
+}
 
 export default CollapsedSidebar

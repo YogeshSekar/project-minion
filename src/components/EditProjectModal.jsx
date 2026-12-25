@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { X, ChevronDown, Calendar, Flag, FolderOpen, Plus, AlignLeft, Target, Check, Trash2, Edit2, Save, Play, Pause, TrendingUp, Star } from 'lucide-react'
 import DateTimePicker from './DateTimePicker'
+import { notifyEntityChange, useUndo } from '../contexts/UndoContext'
 
 function EditProjectModal({ 
   isOpen, 
@@ -10,6 +11,7 @@ function EditProjectModal({
   onSave,
   onDelete = null
 }) {
+  const { offerUndo } = useUndo()
   const modalRef = useRef(null)
   
   useEffect(() => {
@@ -101,6 +103,12 @@ function EditProjectModal({
       if (response.success) {
         onSave(response.data)
         onClose()
+        if (formData.status === 'completed' && project.status !== 'completed') {
+          offerUndo({ message: `Completed “${project.title}”`, undo: async () => {
+            const restored = await invoke('update_project', { request: { ...project } })
+            if (restored.success) { onSave(restored.data); notifyEntityChange({ entity: 'project', type: 'updated', item: restored.data }) }
+          } })
+        }
       } else {
         setErrors({ submit: response.error })
       }
@@ -116,9 +124,8 @@ function EditProjectModal({
     
     setIsLoading(true)
     try {
-      const response = await invoke('delete_project', { id: project.id })
+      const response = await onDelete(project.id)
       if (response.success) {
-        onDelete(project.id)
         onClose()
       } else {
         setErrors({ submit: response.error })
@@ -471,11 +478,11 @@ function EditProjectModal({
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900">Delete Project</h3>
-                <p className="text-sm text-gray-600">This action cannot be undone</p>
+                <p className="text-sm text-gray-600">You will have a few seconds to undo this action</p>
               </div>
             </div>
             <p className="text-sm text-gray-700 mb-6">
-              Are you sure you want to delete "{project.title}"? This will permanently remove the project and all its associated tasks and data.
+              Are you sure you want to delete "{project.title}"? It will be removed after the undo window closes.
             </p>
             <div className="flex gap-3">
               <button

@@ -4,6 +4,27 @@
 use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
 use std::path::PathBuf;
 
+async fn migration_applied(pool: &Pool<Sqlite>, name: &str) -> Result<bool, sqlx::Error> {
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM schema_migrations WHERE name = ?1")
+        .bind(name)
+        .fetch_one(pool)
+        .await?;
+    Ok(count > 0)
+}
+
+async fn mark_migration(pool: &Pool<Sqlite>, name: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT OR IGNORE INTO schema_migrations (name) VALUES (?1)")
+        .bind(name)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+async fn table_columns(pool: &Pool<Sqlite>, table: &str) -> Result<Vec<String>, sqlx::Error> {
+    let query = format!("SELECT name FROM pragma_table_info('{table}')");
+    sqlx::query_scalar(&query).fetch_all(pool).await
+}
+
 /// Initialize database connection and create all tables
 pub async fn init_db(app_data_dir: PathBuf) -> Result<Pool<Sqlite>, sqlx::Error> {
     // Create the data directory if it doesn't exist
@@ -34,6 +55,12 @@ pub async fn init_db(app_data_dir: PathBuf) -> Result<Pool<Sqlite>, sqlx::Error>
 
 /// Create all database tables and indexes
 async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+    )
+    .execute(pool)
+    .await?;
+
     // Create projects table
     sqlx::query(
         r#"
@@ -54,10 +81,12 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    // Normalize the legacy project status to the current project workflow.
-    sqlx::query("UPDATE projects SET status = 'in_progress' WHERE status = 'active'")
-        .execute(pool)
-        .await?;
+    if !migration_applied(pool, "001_normalize_project_status").await? {
+        sqlx::query("UPDATE projects SET status = 'in_progress' WHERE status = 'active'")
+            .execute(pool)
+            .await?;
+        mark_migration(pool, "001_normalize_project_status").await?;
+    }
 
     // Create tasks table
     sqlx::query(
@@ -75,6 +104,7 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
             recurrence_type TEXT,
             recurrence_interval INTEGER DEFAULT 1,
             meeting_id TEXT,
+            completed_at DATETIME,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
@@ -83,33 +113,25 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    // Add migration for recurring columns if they don't exist
-    sqlx::query(
-        r#"
-        ALTER TABLE tasks ADD COLUMN is_recurring INTEGER NOT NULL DEFAULT 0
-        "#,
-    )
-    .execute(pool)
-    .await
-    .ok(); // Ignore error if column already exists
-
-    sqlx::query(
-        r#"
-        ALTER TABLE tasks ADD COLUMN recurrence_type TEXT
-        "#,
-    )
-    .execute(pool)
-    .await
-    .ok(); // Ignore error if column already exists
-
-    sqlx::query(
-        r#"
-        ALTER TABLE tasks ADD COLUMN recurrence_interval INTEGER DEFAULT 1
-        "#,
-    )
-    .execute(pool)
-    .await
-    .ok(); // Ignore error if column already exists
+    if !migration_applied(pool, "002_task_recurrence_and_completion_columns").await? {
+        let columns = table_columns(pool, "tasks").await?;
+        for (column, definition) in [
+            ("completed_at", "completed_at DATETIME"),
+            ("is_recurring", "is_recurring INTEGER NOT NULL DEFAULT 0"),
+            ("recurrence_type", "recurrence_type TEXT"),
+            (
+                "recurrence_interval",
+                "recurrence_interval INTEGER DEFAULT 1",
+            ),
+        ] {
+            if !columns.iter().any(|existing| existing == column) {
+                sqlx::query(&format!("ALTER TABLE tasks ADD COLUMN {definition}"))
+                    .execute(pool)
+                    .await?;
+            }
+        }
+        mark_migration(pool, "002_task_recurrence_and_completion_columns").await?;
+    }
 
     // Create indexes for tasks table
     sqlx::query(
@@ -160,14 +182,14 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    let meeting_columns: Vec<String> =
-        sqlx::query_scalar("SELECT name FROM pragma_table_info('meetings')")
-            .fetch_all(pool)
-            .await?;
-    if !meeting_columns.iter().any(|column| column == "project_id") {
-        sqlx::query("ALTER TABLE meetings ADD COLUMN project_id INTEGER")
-            .execute(pool)
-            .await?;
+    if !migration_applied(pool, "003_meeting_project_column").await? {
+        let meeting_columns = table_columns(pool, "meetings").await?;
+        if !meeting_columns.iter().any(|column| column == "project_id") {
+            sqlx::query("ALTER TABLE meetings ADD COLUMN project_id INTEGER")
+                .execute(pool)
+                .await?;
+        }
+        mark_migration(pool, "003_meeting_project_column").await?;
     }
 
     // Create notes table
@@ -304,16 +326,19 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     sqlx::query("CREATE INDEX IF NOT EXISTS idx_meeting_pages_page_id ON meeting_pages(page_id)")
         .execute(pool)
         .await?;
-    sqlx::query(
-        "INSERT OR IGNORE INTO meeting_pages (meeting_id, page_id) SELECT m.id, p.id FROM pages p JOIN meetings m ON m.outlook_id = p.meeting_id WHERE p.meeting_id IS NOT NULL",
-    )
-    .execute(pool)
-    .await?;
-    sqlx::query(
-        "UPDATE pages SET meeting_id = NULL WHERE meeting_id IS NOT NULL AND EXISTS (SELECT 1 FROM meetings m JOIN meeting_pages mp ON mp.meeting_id = m.id WHERE m.outlook_id = pages.meeting_id AND mp.page_id = pages.id)",
-    )
-    .execute(pool)
-    .await?;
+    if !migration_applied(pool, "004_backfill_meeting_pages").await? {
+        sqlx::query(
+            "INSERT OR IGNORE INTO meeting_pages (meeting_id, page_id) SELECT m.id, p.id FROM pages p JOIN meetings m ON m.outlook_id = p.meeting_id WHERE p.meeting_id IS NOT NULL",
+        )
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "UPDATE pages SET meeting_id = NULL WHERE meeting_id IS NOT NULL AND EXISTS (SELECT 1 FROM meetings m JOIN meeting_pages mp ON mp.meeting_id = m.id WHERE m.outlook_id = pages.meeting_id AND mp.page_id = pages.id)",
+        )
+        .execute(pool)
+        .await?;
+        mark_migration(pool, "004_backfill_meeting_pages").await?;
+    }
     sqlx::query("CREATE INDEX IF NOT EXISTS idx_page_updates_page_date ON page_updates(page_id, update_date DESC)")
         .execute(pool)
         .await?;
@@ -366,29 +391,28 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    let activity_columns: Vec<String> =
-        sqlx::query_scalar("SELECT name FROM pragma_table_info('activities')")
-            .fetch_all(pool)
-            .await?;
-    if !activity_columns
-        .iter()
-        .any(|column| column == "duration_seconds")
-    {
-        sqlx::query("ALTER TABLE activities ADD COLUMN duration_seconds INTEGER")
-            .execute(pool)
-            .await?;
+    if !migration_applied(pool, "005_activity_duration_and_running_cleanup").await? {
+        let activity_columns = table_columns(pool, "activities").await?;
+        if !activity_columns
+            .iter()
+            .any(|column| column == "duration_seconds")
+        {
+            sqlx::query("ALTER TABLE activities ADD COLUMN duration_seconds INTEGER")
+                .execute(pool)
+                .await?;
+        }
+        sqlx::query(
+            "UPDATE activities SET duration_seconds = duration_minutes * 60 WHERE duration_seconds IS NULL AND duration_minutes IS NOT NULL",
+        )
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "UPDATE activities SET status = 'completed', end_time = COALESCE(end_time, start_time), duration_minutes = COALESCE(duration_minutes, 0), duration_seconds = COALESCE(duration_seconds, 0) WHERE status = 'running' AND id NOT IN (SELECT id FROM activities WHERE status = 'running' ORDER BY start_time DESC LIMIT 1)",
+        )
+        .execute(pool)
+        .await?;
+        mark_migration(pool, "005_activity_duration_and_running_cleanup").await?;
     }
-    sqlx::query(
-        "UPDATE activities SET duration_seconds = duration_minutes * 60 WHERE duration_seconds IS NULL AND duration_minutes IS NOT NULL",
-    )
-    .execute(pool)
-    .await?;
-    // Preserve the newest running entry if an older build left multiple sessions open.
-    sqlx::query(
-        "UPDATE activities SET status = 'completed', end_time = COALESCE(end_time, start_time), duration_minutes = COALESCE(duration_minutes, 0), duration_seconds = COALESCE(duration_seconds, 0) WHERE status = 'running' AND id NOT IN (SELECT id FROM activities WHERE status = 'running' ORDER BY start_time DESC LIMIT 1)",
-    )
-    .execute(pool)
-    .await?;
     sqlx::query("CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_single_running ON activities(status) WHERE status = 'running'")
         .execute(pool)
         .await?;
@@ -472,24 +496,27 @@ async fn create_tables(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    // Add migrations for meeting_id columns
-    sqlx::query(
-        r#"
-        ALTER TABLE tasks ADD COLUMN meeting_id TEXT
-        "#,
-    )
-    .execute(pool)
-    .await
-    .ok();
-
-    sqlx::query(
-        r#"
-        ALTER TABLE notes ADD COLUMN meeting_id TEXT
-        "#,
-    )
-    .execute(pool)
-    .await
-    .ok();
+    if !migration_applied(pool, "006_task_note_meeting_columns").await? {
+        if !table_columns(pool, "tasks")
+            .await?
+            .iter()
+            .any(|column| column == "meeting_id")
+        {
+            sqlx::query("ALTER TABLE tasks ADD COLUMN meeting_id TEXT")
+                .execute(pool)
+                .await?;
+        }
+        if !table_columns(pool, "notes")
+            .await?
+            .iter()
+            .any(|column| column == "meeting_id")
+        {
+            sqlx::query("ALTER TABLE notes ADD COLUMN meeting_id TEXT")
+                .execute(pool)
+                .await?;
+        }
+        mark_migration(pool, "006_task_note_meeting_columns").await?;
+    }
 
     Ok(())
 }

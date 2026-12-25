@@ -3,6 +3,7 @@ import { BriefcaseBusiness, ChevronLeft, ChevronRight, Clock3, RefreshCw, Target
 import { useActivityAnalytics } from '../hooks/useActivityAnalytics'
 import DatePickerField from '../components/DatePickerField'
 import useActivityTracker from '../hooks/useActivityTracker'
+import { formatDate } from '../utils/helpers'
 
 const RANGE_OPTIONS = [['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['custom', 'Custom']]
 const pad = value => String(value).padStart(2, '0')
@@ -123,7 +124,7 @@ export default function ActivitiesPage() {
           <DatePickerField value={customEnd} onChange={next => next && setCustomEnd(next)} ariaLabel="Custom range end" compact className="w-32 justify-center" />
         </div> : <div className="flex h-9 w-64 min-w-0 flex-none items-center rounded-full border border-slate-200 bg-white">
           <button onClick={() => shift(-1)} className="grid h-8 w-8 flex-none place-items-center rounded-full text-slate-500 hover:bg-slate-50" aria-label="Previous period"><ChevronLeft className="h-4 w-4" /></button>
-          <DatePickerField value={anchor} onChange={next => next && setAnchor(next)} ariaLabel={`Select ${range}`} compact className="min-w-0 flex-1 justify-center border-0 bg-transparent px-1 hover:bg-slate-50" />
+          <DatePickerField value={anchor} onChange={next => next && setAnchor(next)} ariaLabel={`Select ${range}`} compact displayValue={range === 'day' ? formatDate(anchor) : ''} className="min-w-0 flex-1 justify-center border-0 bg-transparent px-1 hover:bg-slate-50" />
           <button onClick={() => shift(1)} disabled={atCurrentPeriod} className="grid h-8 w-8 flex-none place-items-center rounded-full text-slate-500 hover:bg-slate-50 disabled:opacity-30" aria-label="Next period"><ChevronRight className="h-4 w-4" /></button>
         </div>}
         <button onClick={refresh} className="grid h-9 w-9 flex-none place-items-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50" title="Refresh"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>

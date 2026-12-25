@@ -3,12 +3,14 @@ import { Check, Trash2, X } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { playSound } from '../services/soundService'
 import DatePickerField from './DatePickerField'
+import { notifyEntityChange, useUndo } from '../contexts/UndoContext'
 
 const blank = () => ({ title: '', description: '', start_date: new Date().toISOString().split('T')[0], deadline: '', priority: 'medium', progress: 0, status: 'planning' })
 const statuses = [['planning', 'Planning', 'bg-violet-500'], ['in_progress', 'In progress', 'bg-blue-500'], ['on_hold', 'On hold', 'bg-amber-500'], ['completed', 'Completed', 'bg-emerald-500']]
 const priorities = [['high', 'High', 'bg-rose-500'], ['medium', 'Medium', 'bg-amber-500'], ['low', 'Low', 'bg-emerald-500']]
 
 function ProjectModal({ isOpen, onClose, project = null, mode = 'create', onSave, onDelete }) {
+  const { offerUndo } = useUndo()
   const isEdit = mode === 'edit'
   const titleRef = useRef(null)
   const [form, setForm] = useState(blank)
@@ -43,7 +45,15 @@ function ProjectModal({ isOpen, onClose, project = null, mode = 'create', onSave
       const request = { ...form, title: form.title.trim(), ...(isEdit ? { id: project.id } : {}) }
       const response = await invoke(isEdit ? 'update_project' : 'create_project', { request })
       if (!response.success) setErrors({ submit: response.error || 'Could not save project' })
-      else { onSave?.(response.data); window.dispatchEvent(new CustomEvent('projects-change', { detail: response.data })); onClose() }
+      else {
+        onSave?.(response.data); window.dispatchEvent(new CustomEvent('projects-change', { detail: response.data })); onClose()
+        if (isEdit && form.status === 'completed' && project.status !== 'completed') {
+          offerUndo({ message: `Completed “${project.title}”`, undo: async () => {
+            const restored = await invoke('update_project', { request: { ...project } })
+            if (restored.success) { onSave?.(restored.data); notifyEntityChange({ entity: 'project', type: 'updated', item: restored.data }) }
+          } })
+        }
+      }
     } catch (error) { setErrors({ submit: error?.toString?.() || 'Could not save project' }) }
     finally { setSaving(false) }
   }
@@ -51,7 +61,7 @@ function ProjectModal({ isOpen, onClose, project = null, mode = 'create', onSave
     if (!project || !onDelete || deleting) return
     setDeleting(true)
     try {
-      const response = await invoke('delete_project', { id: project.id })
+      const response = await onDelete(project.id)
       if (!response.success) setErrors({ submit: response.error || 'Could not delete project' })
       else { void playSound('delete'); onDelete(project.id); onClose() }
     } catch (error) { setErrors({ submit: error?.toString?.() || 'Could not delete project' }) }
@@ -87,7 +97,7 @@ function ProjectModal({ isOpen, onClose, project = null, mode = 'create', onSave
 
       <footer className="flex-none border-t border-slate-200 px-6 py-3">{errors.submit && <p className="mb-2 text-right text-xs font-medium text-red-600">{errors.submit}</p>}<div className="flex items-center justify-between gap-4"><div className="flex items-center gap-3">{isEdit && onDelete && <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-200 px-3.5 text-xs font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" />Delete</button>}{dirty && <span className="text-xs font-medium text-amber-600">Unsaved changes</span>}</div><div className="flex items-center gap-2"><button type="button" onClick={onClose} className="h-9 rounded-full border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="submit" disabled={saving || (isEdit && !dirty)} className="inline-flex h-9 min-w-[132px] items-center justify-center gap-1.5 rounded-full bg-accent-solid px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-solid-hover disabled:bg-slate-200 disabled:text-slate-400">{saving ? 'Saving…' : <><Check className="h-4 w-4" />{isEdit ? 'Save changes' : 'Create project'}</>}</button></div></div></footer>
     </form>
-    {confirmDelete && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setConfirmDelete(false)}><div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl" onClick={event => event.stopPropagation()}><h3 className="text-base font-semibold">Delete project?</h3><p className="mt-2 text-sm leading-5 text-slate-600">“{project?.title}” will be permanently deleted. Its tasks and pages will remain.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setConfirmDelete(false)} className="h-9 rounded-full border border-slate-200 px-4 text-xs font-semibold text-slate-600">Cancel</button><button onClick={remove} disabled={deleting} className="h-9 rounded-full bg-red-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{deleting ? 'Deleting…' : 'Delete project'}</button></div></div></div>}
+    {confirmDelete && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setConfirmDelete(false)}><div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl" onClick={event => event.stopPropagation()}><h3 className="text-base font-semibold">Delete project?</h3><p className="mt-2 text-sm leading-5 text-slate-600">“{project?.title}” will be removed. You will have a few seconds to undo it.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setConfirmDelete(false)} className="h-9 rounded-full border border-slate-200 px-4 text-xs font-semibold text-slate-600">Cancel</button><button onClick={remove} disabled={deleting} className="h-9 rounded-full bg-red-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{deleting ? 'Deleting…' : 'Delete project'}</button></div></div></div>}
   </>
 }
 

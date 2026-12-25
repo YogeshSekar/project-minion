@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { AlertCircle, ChevronDown, List, LayoutGrid, Filter, ArrowUpDown, Plus, Play, Check, CheckCircle, Calendar, Trash2, Square, Loader2, Inbox, RefreshCw, Search, X, Layers3 } from 'lucide-react'
 import { BoardView } from '../components/BoardView'
-import ConfirmModal from '../components/ConfirmModal'
 import TaskListView, { QuickAddRow } from '../components/TaskListView'
 import DatePickerField from '../components/DatePickerField'
 import useTasks from '../hooks/useTasks'
@@ -12,6 +11,8 @@ import { playSound } from '../services/soundService'
 import { getRunningActivity } from '../services/api'
 import { formatDate, getPriorityBgColor, isOverdue } from '../utils/helpers'
 import { groupCompletedTasks } from '../utils/taskGrouping'
+
+const toLocalDateValue = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 function TasksLoadingState({ viewMode, showDone }) {
   if (viewMode === 'list') {
@@ -80,16 +81,6 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
   const priorityDropdown = useClickOutside()
   const sortDropdown = useClickOutside()
   const groupDropdown = useClickOutside()
-
-  // Confirm modal state
-  const [confirmModalOpen, setConfirmModalOpen] = useState(false)
-  const [confirmModalConfig, setConfirmModalConfig] = useState({
-    title: '',
-    message: '',
-    confirmText: 'Confirm',
-    cancelText: 'Cancel',
-    type: 'danger'
-  })
 
   // Use running activity from props if provided, otherwise track locally
   const runningActivity = propRunningActivity !== undefined ? propRunningActivity : localRunningActivity
@@ -204,42 +195,15 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
     return response
   }
 
-  const showConfirm = (config) => {
-    setConfirmModalConfig({
-      ...config,
-      onConfirm: () => {
-        config.onConfirm()
-        setConfirmModalOpen(false)
-      },
-      onCancel: () => {
-        if (config.onCancel) config.onCancel()
-        setConfirmModalOpen(false)
-      }
-    })
-    setConfirmModalOpen(true)
-  }
-
   const handleDeleteTask = async (taskId) => {
-    showConfirm({
-      title: 'Delete Task',
-      message: 'Are you sure you want to delete this task? This action cannot be undone.',
-      confirmText: 'Delete',
-      cancelText: 'Cancel',
-      type: 'danger',
-      onConfirm: async () => {
-        const response = await deleteTask(taskId)
-        if (!response.success) {
-          alert('Failed to delete task: ' + (response.error || 'Unknown error'))
-        }
-      },
-      // no-op onCancel (handled by showConfirm wrapper)
-    })
-    
+    const response = await deleteTask(taskId)
+    if (!response.success) {
+      alert('Failed to delete task: ' + (response.error || 'Unknown error'))
+    }
   }
 
   const handleAddToToday = async (task) => {
-    const today = new Date()
-    const todayStr = today.toISOString().split('T')[0]
+    const todayStr = toLocalDateValue(new Date())
     const response = await updateTask({
       id: task.id,
       title: task.title,
@@ -251,7 +215,8 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
       project_id: task.project_id,
       is_recurring: task.is_recurring,
       recurrence_type: task.recurrence_type,
-      recurrence_interval: task.recurrence_interval
+      recurrence_interval: task.recurrence_interval,
+      meeting_id: task.meeting_id ?? null
     })
     if (!response.success) {
       console.error('Error adding task to today:', response.error)
@@ -284,7 +249,7 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
       ? null
       : filterOption === 'custom'
       ? customDateStart || null
-      : quickAddDate.toISOString().split('T')[0]
+      : toLocalDateValue(quickAddDate)
     const response = await createTask({
       title,
       description: null,
@@ -871,19 +836,6 @@ function TasksPage({ taskRefreshTrigger = 0, openTaskModal, onActivityStarted, o
             </div>
           </div>
         )}
-
-        
-        {/* Confirm Modal */}
-        <ConfirmModal
-          isOpen={confirmModalOpen}
-          title={confirmModalConfig.title}
-          message={confirmModalConfig.message}
-          confirmText={confirmModalConfig.confirmText}
-          cancelText={confirmModalConfig.cancelText}
-          type={confirmModalConfig.type}
-          onConfirm={confirmModalConfig.onConfirm}
-          onCancel={confirmModalConfig.onCancel}
-        />
       </main>
       </div>
     </div>

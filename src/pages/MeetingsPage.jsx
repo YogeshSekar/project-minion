@@ -10,7 +10,9 @@ import Select from '../components/ui/Select'
 import { getTaskIdsForPage } from '../services/pageTaskService'
 import { getPageUpdates } from '../services/pageUpdateService'
 import { sanitizeUpdateHtml } from '../utils/updateContent'
+import { formatDate, getRelativeDayLabel } from '../utils/helpers'
 import { startActivity, stopCurrentActivity, updateExistingActivity } from '../services/activityService'
+import { cacheOutlookMeetings } from '../services/notificationService'
 
 const localDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const addDays = (value, days) => {
@@ -19,7 +21,8 @@ const addDays = (value, days) => {
 }
 const dateLabel = value => {
   const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  const date = new Date(year, month - 1, day)
+  return getRelativeDayLabel(date) || date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 }
 const timeLabel = value => value ? new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '—'
 const meetingKey = meeting => meeting.entry_id || `${meeting.start || ''}:${meeting.subject || ''}`
@@ -81,6 +84,7 @@ function MeetingsPage({ onOpenPage, meetingToOpen, onMeetingOpened, runningActiv
         if (!saved.success) throw new Error(saved.error || 'Could not load saved meeting details')
         const rows = Array.isArray(outlook) ? outlook.filter(item => item.start) : []
         rows.sort((a, b) => new Date(a.start) - new Date(b.start))
+        cacheOutlookMeetings(date, rows)
         setMeetings(rows)
         if (meetingToOpen?.entry_id) {
           const index = rows.findIndex(item => item.entry_id === meetingToOpen.entry_id)
@@ -364,7 +368,7 @@ function MeetingsPage({ onOpenPage, meetingToOpen, onMeetingOpened, runningActiv
                     <div className="flex min-h-full w-full flex-col bg-white">
                       {pageView === 'content' ? <div className="min-h-72 flex-1"><TipTapEditor key={selectedPage.id} content={selectedPage.content} editable={false} showToolbar={false} onChange={() => {}} /></div>
                         : pageView === 'tasks' ? <div className="space-y-1 bg-white p-2">{pageTasks.length ? pageTasks.map(task => <div key={task.id} className="flex min-h-10 items-center gap-2 rounded-xl px-3 py-1.5 text-xs transition-colors hover:bg-accent-surface/40"><span className={`h-4 w-4 flex-none rounded-full border-2 ${task.status === 'completed' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-400'}`} /><span className={`min-w-0 flex-1 truncate ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</span><span className="text-[10px] capitalize text-slate-500">{task.status.replace('_', ' ')}</span></div>) : <p className="px-4 py-8 text-center text-xs text-slate-500">No tasks linked to this page yet.</p>}</div>
-                          : <div className="space-y-3 bg-white p-4">{pageUpdates.length ? pageUpdates.map(update => <article key={update.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5"><p className="mb-2 text-[11px] font-semibold text-slate-600">Page update · {update.update_date}</p><div className="prose prose-sm max-w-none break-words [&_img]:!h-auto [&_img]:!w-auto [&_img]:max-h-72 [&_img]:max-w-full [&_img]:cursor-zoom-in [&_img]:object-contain" onClick={event => { if (event.target instanceof HTMLImageElement) setImagePreview({ src: event.target.src, alt: event.target.alt || 'Update image' }) }} dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(update.content) }} /></article>) : <p className="py-6 text-center text-xs text-slate-500">No updates on this page yet.</p>}</div>}
+                          : <div className="space-y-3 bg-white p-4">{pageUpdates.length ? pageUpdates.map(update => <article key={update.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5"><p className="mb-2 text-[11px] font-semibold text-slate-600">Page update · {formatDate(update.update_date)}</p><div className="prose prose-sm max-w-none break-words [&_img]:!h-auto [&_img]:!w-auto [&_img]:max-h-72 [&_img]:max-w-full [&_img]:cursor-zoom-in [&_img]:object-contain" onClick={event => { if (event.target instanceof HTMLImageElement) setImagePreview({ src: event.target.src, alt: event.target.alt || 'Update image' }) }} dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(update.content) }} /></article>) : <p className="py-6 text-center text-xs text-slate-500">No updates on this page yet.</p>}</div>}
                     </div>
                   </div>
                 )

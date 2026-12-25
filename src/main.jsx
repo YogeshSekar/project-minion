@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { DEFAULT_ACCENT, isValidAccent } from './config/accentThemes'
 import './App.css'
+import { UndoProvider } from './contexts/UndoContext.jsx'
 
 // Apply appearance preferences immediately before React renders
 const savedTheme = localStorage.getItem('theme') || 'system'
@@ -31,6 +32,8 @@ applyInitialAccent()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <UndoProvider>
+      <App />
+    </UndoProvider>
   </React.StrictMode>,
 )

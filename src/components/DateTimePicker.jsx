@@ -47,7 +47,7 @@ function DateTimePicker({ value, onChange, onClose, position = null }) {
   return (
     <div
       data-date-picker
-      className={`${position ? 'fixed' : 'absolute left-0 top-0'} z-[100] w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_50px_rgba(15,23,42,0.22)]`}
+      className={`${position ? 'fixed' : 'absolute left-0 top-0'} z-[200] w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_50px_rgba(15,23,42,0.22)]`}
       style={position ? { top: position.top, left: position.left } : undefined}
       onMouseDown={event => event.stopPropagation()}
     >

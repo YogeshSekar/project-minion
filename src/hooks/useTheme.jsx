@@ -81,6 +81,8 @@ function useTheme() {
   // Font effect - applies font to body element
   useEffect(() => {
     const fonts = {
+      'aptos': "'Aptos', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif",
+      'segoe-ui': "'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif",
       'inter': "'Inter', system-ui, sans-serif",
       'plus-jakarta': "'Plus Jakarta Sans', system-ui, sans-serif",
       'manrope': "'Manrope', system-ui, sans-serif",

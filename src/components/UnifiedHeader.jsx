@@ -152,8 +152,8 @@ const UnifiedHeader = ({
   // Keyboard shortcut for search
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Focus search globally with Alt+F, including from other inputs.
-      if (e.key.toLowerCase() === 'f' && e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Override browser find and focus the workspace search globally.
+      if (e.key.toLowerCase() === 'f' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
         e.preventDefault()
         setIsSearchFocused(true)
         searchInputRef.current?.focus()
@@ -200,21 +200,22 @@ const UnifiedHeader = ({
     <div className={`sticky top-0 z-50 ${headerBackgroundClass}`}>
       <div 
         ref={headerRef}
-        className="flex h-12 items-end justify-between select-none"
+        className="relative flex h-12 items-end justify-between select-none"
         onMouseDown={handleHeaderMouseDown}
         onDoubleClick={handleHeaderDoubleClick}
       >
 
-        {/* Left - Persistent global search */}
-        <div className="order-first flex h-full w-[360px] flex-none items-center px-3">
+        {/* Left - Brand and persistent global search */}
+        <div className="absolute top-0 flex h-full -translate-x-1/2 items-center" style={{ left: 'calc(50% - 1.5rem)' }}>
+          <div className="w-[360px]">
           <div ref={searchContainerRef} data-tauri-drag-region="false" className="relative min-w-0 flex-1">
             <div className={`flex h-9 items-center gap-2 rounded-xl border bg-white px-3 transition-colors ${isSearchFocused ? 'border-accent-border ring-2 ring-accent-focus/20' : 'border-slate-200 hover:border-accent-border'}`}>
               <Search className="h-4 w-4 flex-none text-accent-text" />
               <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} onFocus={() => setIsSearchFocused(true)} placeholder="Search workspace…" className="h-8 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" aria-label="Search workspace" />
-              <kbd className="flex-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Alt+F</kbd>
+              <kbd className="flex-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Ctrl+F</kbd>
             </div>
             {isSearchFocused && (
-              <div role="dialog" aria-label="Workspace search results" className="absolute left-0 z-[70] mt-2 w-[460px] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
+              <div role="dialog" aria-label="Workspace search results" className="absolute left-1/2 z-[70] mt-2 w-[460px] max-w-[calc(100vw-32px)] -translate-x-1/2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
                 {!normalizedSearchQuery ? (
                   <div className="px-4 py-6 text-center">
                     <Search className="mx-auto h-5 w-5 text-slate-300" />
@@ -257,6 +258,7 @@ const UnifiedHeader = ({
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
 

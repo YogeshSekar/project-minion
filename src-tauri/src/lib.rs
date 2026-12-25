@@ -39,6 +39,18 @@ pub fn run() {
             None,
         ))
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                if let Some(monitor) = window.primary_monitor()? {
+                    let monitor_size = monitor.size();
+                    let startup_size = tauri::PhysicalSize::new(
+                        (monitor_size.width as f64 * 0.80).round() as u32,
+                        (monitor_size.height as f64 * 0.80).round() as u32,
+                    );
+                    window.set_size(startup_size)?;
+                    window.center()?;
+                }
+            }
+
             let app_handle = app.handle().clone();
             tauri::async_runtime::block_on(async move {
                 let app_data_dir = app_handle

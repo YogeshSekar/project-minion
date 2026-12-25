@@ -1,7 +1,7 @@
 import { Calendar, CalendarPlus, Check, CirclePlay, Filter, Folder, Link2, MoreVertical, PanelRightOpen, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatDate, getTaskStatusBadge, isOverdue } from '../utils/helpers'
-import useClickOutside from '../hooks/useClickOutside'
 import Select from './ui/Select'
 
 const statuses = [
@@ -12,7 +12,49 @@ const statuses = [
 ]
 
 function TaskActions({ task, isRunning, onEdit, onLinkPage, onDelete, onAddToToday, onStartActivity, onStopActivity, showQuick = true, showMenu = true }) {
-  const { ref, isOpen, setIsOpen } = useClickOutside()
+  const [isOpen, setIsOpen] = useState(false)
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 })
+  const ref = useRef(null)
+  const menuButtonRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleClickOutside = event => {
+      if (!ref.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setIsOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isOpen])
+
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined
+    const updateMenuPosition = () => {
+      const buttonRect = menuButtonRef.current?.getBoundingClientRect()
+      if (!buttonRect) return
+      const menuWidth = menuRef.current?.offsetWidth || 128
+      const menuHeight = menuRef.current?.offsetHeight || 104
+      const viewportPadding = 8
+      const gap = 4
+      const roomBelow = window.innerHeight - buttonRect.bottom
+      const top = roomBelow >= menuHeight + gap
+        ? buttonRect.bottom + gap
+        : Math.max(viewportPadding, buttonRect.top - menuHeight - gap)
+      const left = Math.min(
+        window.innerWidth - menuWidth - viewportPadding,
+        Math.max(viewportPadding, buttonRect.right - menuWidth)
+      )
+      setMenuPosition({ top, left })
+    }
+
+    updateMenuPosition()
+    window.addEventListener('resize', updateMenuPosition)
+    window.addEventListener('scroll', updateMenuPosition, true)
+    return () => {
+      window.removeEventListener('resize', updateMenuPosition)
+      window.removeEventListener('scroll', updateMenuPosition, true)
+    }
+  }, [isOpen])
 
   return (
     <div ref={ref} data-list-actions className={`relative flex flex-none items-center justify-end gap-1 ${showQuick ? 'ml-auto' : ''}`}>
@@ -33,6 +75,7 @@ function TaskActions({ task, isRunning, onEdit, onLinkPage, onDelete, onAddToTod
       </div>}
       {showMenu && <div className="relative">
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           className={`grid h-7 w-7 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 ${isOpen ? 'bg-slate-100 text-slate-700' : ''}`}
@@ -42,8 +85,8 @@ function TaskActions({ task, isRunning, onEdit, onLinkPage, onDelete, onAddToTod
         >
           <MoreVertical className="h-4 w-4" />
         </button>
-        {isOpen && (
-          <div className="absolute right-0 top-8 z-50 w-32 rounded-lg border border-slate-200 bg-white p-1 shadow-lg" onClick={() => setIsOpen(false)}>
+        {isOpen && createPortal(
+          <div ref={menuRef} data-list-actions className="fixed z-[100] w-32 rounded-lg border border-slate-200 bg-white p-1 shadow-lg" style={menuPosition} onClick={() => setIsOpen(false)}>
             <button type="button" onClick={() => onEdit(task)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100">
               <Pencil className="h-3.5 w-3.5" />
               Edit task
@@ -56,7 +99,8 @@ function TaskActions({ task, isRunning, onEdit, onLinkPage, onDelete, onAddToTod
               <Trash2 className="h-3.5 w-3.5" />
               Delete
             </button>
-          </div>
+          </div>,
+          document.body
         )}
       </div>}
     </div>
@@ -150,9 +194,6 @@ export function QuickAddRow({ onQuickAddTask, onOpenPanel, projects = [], embedd
 }
 
 function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit, onLinkPage, onDelete, onAddToToday, onStartActivity, onStopActivity, runningActivity, hasActiveFilters = false, onClearFilters, onQuickAddTask, onOpenTaskPanel }) {
-  const [editingTaskId, setEditingTaskId] = useState(null)
-  const [titleDraft, setTitleDraft] = useState('')
-
   const orderedTasks = tasks
 
   const toLocalDateKey = (date = new Date()) => {
@@ -170,8 +211,8 @@ function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit,
   const groupDefinitions = groupBy === 'date'
     ? [
         ['overdue', 'Overdue', 'text-red-600'],
-        ['today', `Today · ${today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`, 'text-teal-700'],
-        ['tomorrow', `Tomorrow · ${tomorrow.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`, 'text-sky-700'],
+        ['today', 'Today', 'text-teal-700'],
+        ['tomorrow', 'Tomorrow', 'text-sky-700'],
         ['upcoming', 'Upcoming', 'text-slate-800'],
         ['no_date', 'No date', 'text-slate-700']
       ]
@@ -226,23 +267,6 @@ function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit,
     if (value !== task[field]) onUpdateTask({ ...task, [field]: value })
   }
 
-  const beginTitleEdit = (task) => {
-    setEditingTaskId(task.id)
-    setTitleDraft(task.title || '')
-  }
-
-  const saveTitle = (task) => {
-    const nextTitle = titleDraft.trim()
-    setEditingTaskId(null)
-    if (nextTitle && nextTitle !== task.title) updateField(task, 'title', nextTitle)
-    setTitleDraft('')
-  }
-
-  const cancelTitleEdit = () => {
-    setEditingTaskId(null)
-    setTitleDraft('')
-  }
-
   return (
     <div className="min-h-0 min-w-0 flex flex-1 flex-col overflow-x-auto overflow-y-hidden bg-slate-50 p-3 dark:bg-slate-950">
       <div className="flex h-full w-full min-w-[800px] flex-col overflow-hidden">
@@ -262,9 +286,9 @@ function TaskListView({ tasks, projects, groupBy = 'none', onUpdateTask, onEdit,
                   const isRunning = runningActivity?.reference_id === task.id && runningActivity?.reference_type === 'task'
                   const overdue = task.scheduled_date && isOverdue(task.scheduled_date) && task.status !== 'completed'
                   const projectTitle = projects?.find(project => String(project.id) === String(task.project_id))?.title || 'No project'
-                  return <div key={task.id} onClick={event => { if (!event.target.closest('[data-list-title], [data-list-actions]')) onEdit?.(task) }} className={`group flex min-h-[64px] cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-all ${isRunning ? 'bg-emerald-50/70 ring-1 ring-inset ring-emerald-200' : 'hover:bg-accent-surface/45 hover:shadow-sm hover:ring-1 hover:ring-inset hover:ring-accent-border/60'}`}>
+                  return <div key={task.id} onClick={event => { if (!event.target.closest('[data-list-actions]')) onEdit?.(task) }} className={`group flex min-h-[64px] cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-all ${isRunning ? 'bg-emerald-50/70 ring-1 ring-inset ring-emerald-200' : 'hover:bg-accent-surface/45 hover:shadow-sm hover:ring-1 hover:ring-inset hover:ring-accent-border/60'}`}>
                     <span data-list-actions className="relative h-4 w-4"><input type="checkbox" checked={task.status === 'completed'} onChange={() => updateField(task, 'status', task.status === 'completed' ? 'todo' : 'completed')} className="peer absolute inset-0 h-4 w-4 cursor-pointer appearance-none rounded-full border border-slate-300 bg-white transition-colors checked:border-accent-solid checked:bg-accent-solid focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-focus" aria-label={task.status === 'completed' ? `Mark ${task.title} incomplete` : `Mark ${task.title} complete`} /><Check className="pointer-events-none absolute left-0.5 top-0.5 hidden h-3 w-3 text-white peer-checked:block" strokeWidth={3} /></span>
-                    <div data-list-title className="min-w-0 flex-1"><div className="flex min-w-0 items-center">{editingTaskId === task.id ? <input type="text" value={titleDraft} onChange={event => setTitleDraft(event.target.value)} onBlur={() => saveTitle(task)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.preventDefault(); cancelTitleEdit() } }} className="min-w-0 w-full rounded-xl border border-accent-border bg-white px-2 py-1 text-xs font-semibold text-slate-900 outline-none ring-2 ring-accent-focus/20" autoFocus /> : <button type="button" onClick={() => beginTitleEdit(task)} className={`min-w-0 truncate text-left text-sm font-semibold ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800'}`} title={task.title}>{task.title}</button>}</div><div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5"><span className={`h-1.5 w-1.5 flex-none rounded-full ${task.priority === 'high' ? 'bg-rose-500' : task.priority === 'low' ? 'bg-emerald-500' : 'bg-amber-400'}`} title={`${task.priority || 'Medium'} priority`} />{groupBy !== 'status' && <span className={`inline-flex items-center rounded-full px-1.5 py-px text-[10px] font-semibold ${getTaskStatusBadge(task.status)}`}>{statuses.find(([value]) => value === task.status)?.[1] || task.status}</span>}{groupBy !== 'project' && <span className="inline-flex min-w-0 max-w-[180px] items-center rounded-full bg-accent-surface px-1.5 py-px text-[10px] font-medium text-accent-text"><span className="truncate">{projectTitle}</span></span>}<span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`}><Calendar className="h-3 w-3" />{task.scheduled_date ? formatDate(task.scheduled_date) : 'No date'}</span>{(task.is_recurring === 1 || task.is_recurring === true) && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300"><RotateCcw className="h-3 w-3" />{task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'bi_weekly' ? 'Bi-weekly' : task.recurrence_type === 'weekdays_only' ? 'Weekdays' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}</span>}</div></div>
+                    <div className="min-w-0 flex-1"><div className="flex min-w-0 items-center"><button type="button" onClick={event => { event.stopPropagation(); onEdit?.(task) }} className={`min-w-0 truncate text-left text-sm font-semibold hover:text-accent-text ${task.status === 'completed' ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-100'}`} title={task.title}>{task.title}</button></div><div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5"><span className={`h-1.5 w-1.5 flex-none rounded-full ${task.priority === 'high' ? 'bg-rose-500' : task.priority === 'low' ? 'bg-emerald-500' : 'bg-amber-400'}`} title={`${task.priority || 'Medium'} priority`} />{groupBy !== 'status' && <span className={`inline-flex items-center rounded-full px-1.5 py-px text-[10px] font-semibold ${getTaskStatusBadge(task.status)}`}>{statuses.find(([value]) => value === task.status)?.[1] || task.status}</span>}{groupBy !== 'project' && <span className="inline-flex min-w-0 max-w-[180px] items-center rounded-full bg-accent-surface px-1.5 py-px text-[10px] font-medium text-accent-text"><span className="truncate">{projectTitle}</span></span>}<span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-medium ${overdue ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`}><Calendar className="h-3 w-3" />{task.scheduled_date ? formatDate(task.scheduled_date) : 'No date'}</span>{(task.is_recurring === 1 || task.is_recurring === true) && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300"><RotateCcw className="h-3 w-3" />{task.recurrence_type === 'daily' ? 'Daily' : task.recurrence_type === 'weekly' ? 'Weekly' : task.recurrence_type === 'bi_weekly' ? 'Bi-weekly' : task.recurrence_type === 'weekdays_only' ? 'Weekdays' : task.recurrence_type === 'monthly' ? 'Monthly' : 'Recurring'}</span>}</div></div>
                     <div data-list-actions className="flex flex-none items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><button type="button" onClick={event => { event.stopPropagation(); onAddToToday?.(task) }} className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800" title="Add to today" aria-label={`Add ${task.title} to today`}><CalendarPlus className="h-4 w-4" /></button><button type="button" onClick={event => { event.stopPropagation(); isRunning ? onStopActivity?.() : onStartActivity?.(task) }} className={`grid h-8 w-8 place-items-center rounded-xl transition-colors ${isRunning ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-accent-solid text-accent-foreground hover:bg-accent-solid-hover'}`} title={isRunning ? 'Stop time tracking' : 'Start time tracking'} aria-label={`${isRunning ? 'Stop' : 'Start'} time tracking for ${task.title}`}>{isRunning ? <Square className="h-3.5 w-3.5" /> : <CirclePlay className="h-4 w-4" />}</button><TaskActions task={task} isRunning={isRunning} onEdit={onEdit} onLinkPage={onLinkPage} onDelete={onDelete} onAddToToday={onAddToToday} onStartActivity={onStartActivity} onStopActivity={onStopActivity} showQuick={false} /></div>
                   </div>
                 })}

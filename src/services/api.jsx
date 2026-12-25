@@ -1,11 +1,41 @@
 import { invoke } from '@tauri-apps/api/core'
 
+// Coalesce identical reads made by independently mounted hooks. The short TTL
+// prevents startup fan-out without turning this module into a long-lived store.
+const readCache = new Map()
+const cachedInvoke = (key, command, args, ttl = 1000) => {
+  const now = Date.now()
+  const cached = readCache.get(key)
+  if (cached && (cached.pending || cached.expiresAt > now)) return cached.promise
+
+  const entry = { pending: true, expiresAt: now + ttl }
+  entry.promise = invoke(command, args)
+    .then(result => {
+      entry.pending = false
+      entry.expiresAt = Date.now() + ttl
+      return result
+    })
+    .catch(error => {
+      if (readCache.get(key) === entry) readCache.delete(key)
+      throw error
+    })
+  readCache.set(key, entry)
+  return entry.promise
+}
+const invalidate = (...prefixes) => {
+  for (const key of readCache.keys()) {
+    if (prefixes.some(prefix => key.startsWith(prefix))) readCache.delete(key)
+  }
+}
+
 export async function createActivity(request) {
-  return await invoke('create_activity', { request })
+  const result = await invoke('create_activity', { request })
+  invalidate('activities:')
+  return result
 }
 
 export async function getActivities() {
-  return await invoke('get_activities')
+  return await cachedInvoke('activities:all', 'get_activities')
 }
 
 export async function getActivityAnalytics(startTime, endTime) {
@@ -17,11 +47,15 @@ export async function getActivityById(id) {
 }
 
 export async function updateActivity(request) {
-  return await invoke('update_activity', { request })
+  const result = await invoke('update_activity', { request })
+  invalidate('activities:')
+  return result
 }
 
 export async function deleteActivity(id) {
-  return await invoke('delete_activity', { id })
+  const result = await invoke('delete_activity', { id })
+  invalidate('activities:')
+  return result
 }
 
 export async function getActivitiesByReference(referenceType, referenceId) {
@@ -32,26 +66,32 @@ export async function getActivitiesByReference(referenceType, referenceId) {
 }
 
 export async function getRunningActivity() {
-  return await invoke('get_running_activity')
+  return await cachedInvoke('activities:running', 'get_running_activity', undefined, 500)
 }
 
 // TODO: TaskView API functions removed during final cleanup
 // Frontend now uses Task struct directly
 
 export async function getAllTasks() {
-  return await invoke('get_all_tasks')
+  return await cachedInvoke('tasks:all', 'get_all_tasks')
 }
 
 export async function createTask(request) {
-  return await invoke('create_task', { request })
+  const result = await invoke('create_task', { request })
+  invalidate('tasks:')
+  return result
 }
 
 export async function updateTask(request) {
-  return await invoke('update_task', { request })
+  const result = await invoke('update_task', { request })
+  invalidate('tasks:')
+  return result
 }
 
 export async function deleteTask(id) {
-  return await invoke('delete_task', { id })
+  const result = await invoke('delete_task', { id })
+  invalidate('tasks:')
+  return result
 }
 
 // TODO: TaskOccurrence API functions removed during final cleanup
@@ -61,41 +101,53 @@ export async function deleteTask(id) {
 // No longer using occurrence-based reminder system
 
 export async function getAllProjects() {
-  return await invoke('get_all_projects')
+  return await cachedInvoke('projects:all', 'get_all_projects')
 }
 
 export async function createProject(request) {
-  return await invoke('create_project', { request })
+  const result = await invoke('create_project', { request })
+  invalidate('projects:')
+  return result
 }
 
 export async function updateProject(request) {
-  return await invoke('update_project', { request })
+  const result = await invoke('update_project', { request })
+  invalidate('projects:')
+  return result
 }
 
 export async function deleteProject(id) {
-  return await invoke('delete_project', { id })
+  const result = await invoke('delete_project', { id })
+  invalidate('projects:', 'tasks:', 'pages:', 'areas:')
+  return result
 }
 
 // Note API functions
 export async function getAllNotes() {
-  return await invoke('get_all_notes')
+  return await cachedInvoke('notes:all', 'get_all_notes')
 }
 
 export async function createNote(request) {
-  return await invoke('create_note', { request })
+  const result = await invoke('create_note', { request })
+  invalidate('notes:')
+  return result
 }
 
 export async function updateNote(request) {
-  return await invoke('update_note', { request })
+  const result = await invoke('update_note', { request })
+  invalidate('notes:')
+  return result
 }
 
 export async function deleteNote(id) {
-  return await invoke('delete_note', { id })
+  const result = await invoke('delete_note', { id })
+  invalidate('notes:')
+  return result
 }
 
 // Area API functions
 export async function getAllAreas() {
-  return await invoke('get_all_areas')
+  return await cachedInvoke('areas:all', 'get_all_areas')
 }
 
 export async function getAreasByProject(projectId) {
@@ -107,20 +159,26 @@ export async function getArea(id) {
 }
 
 export async function createArea(request) {
-  return await invoke('create_area', { request })
+  const result = await invoke('create_area', { request })
+  invalidate('areas:')
+  return result
 }
 
 export async function updateArea(request) {
-  return await invoke('update_area', { request })
+  const result = await invoke('update_area', { request })
+  invalidate('areas:')
+  return result
 }
 
 export async function deleteArea(id) {
-  return await invoke('delete_area', { id })
+  const result = await invoke('delete_area', { id })
+  invalidate('areas:', 'pages:')
+  return result
 }
 
 // Page API functions
 export async function getAllPages() {
-  return await invoke('get_all_pages')
+  return await cachedInvoke('pages:all', 'get_all_pages')
 }
 
 export async function getPagesByProject(projectId) {
@@ -136,32 +194,44 @@ export async function getPage(id) {
 }
 
 export async function createPage(request) {
-  return await invoke('create_page', { request })
+  const result = await invoke('create_page', { request })
+  invalidate('pages:')
+  return result
 }
 
 export async function updatePage(request) {
-  return await invoke('update_page', { request })
+  const result = await invoke('update_page', { request })
+  invalidate('pages:')
+  return result
 }
 
 export async function deletePage(id) {
-  return await invoke('delete_page', { id })
+  const result = await invoke('delete_page', { id })
+  invalidate('pages:')
+  return result
 }
 
 // Meeting API functions
 export async function getAllMeetings() {
-  return await invoke('get_all_meetings')
+  return await cachedInvoke('meetings:all', 'get_all_meetings')
 }
 
 export async function createMeeting(request) {
-  return await invoke('create_meeting', { request })
+  const result = await invoke('create_meeting', { request })
+  invalidate('meetings:')
+  return result
 }
 
 export async function updateMeeting(request) {
-  return await invoke('update_meeting', { request })
+  const result = await invoke('update_meeting', { request })
+  invalidate('meetings:')
+  return result
 }
 
 export async function deleteMeeting(id) {
-  return await invoke('delete_meeting', { id })
+  const result = await invoke('delete_meeting', { id })
+  invalidate('meetings:')
+  return result
 }
 
 export async function getOutlookMeetings(date) {

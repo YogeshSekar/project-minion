@@ -6,12 +6,14 @@ import {
   updatePage as updatePageService
 } from '../services/pageService'
 import { playSound } from '../services/soundService'
+import { notifyEntityChange, useUndo } from '../contexts/UndoContext'
 
 const sortPages = pages => [...pages].sort((a, b) =>
   a.sort_order - b.sort_order || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
 )
 
 function usePages() {
+  const { offerUndo, isPending } = useUndo()
   const [pages, setPages] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -20,7 +22,7 @@ function usePages() {
     setLoading(true)
     setError(null)
     const response = await getPages()
-    if (response.success) setPages(sortPages(response.data || []))
+    if (response.success) setPages(sortPages((response.data || []).filter(page => !isPending(`page:${page.id}`))))
     else setError(response.error || 'Could not load pages')
     setLoading(false)
     return response
@@ -50,18 +52,33 @@ function usePages() {
 
   const deletePage = async id => {
     setError(null)
-    const response = await deletePageService(id)
-    if (response.success) {
-      void playSound('delete')
-      setPages(current => current.filter(page => page.id !== id))
-    }
-    else setError(response.error || 'Could not delete page')
-    return response
+    const page = pages.find(item => String(item.id) === String(id))
+    if (!page) return { success: false, error: 'Page not found' }
+    setPages(current => current.filter(item => String(item.id) !== String(id)))
+    notifyEntityChange({ entity: 'page', type: 'delete-pending', id })
+    void playSound('delete')
+    offerUndo({ message: `Deleted “${page.title}”`, pendingKey: `page:${id}`,
+      commit: () => deletePageService(id),
+      undo: async () => notifyEntityChange({ entity: 'page', type: 'restored', item: page }),
+      onCommitError: error => { setError(error.message); notifyEntityChange({ entity: 'page', type: 'restored', item: page }) }
+    })
+    return { success: true, data: page }
   }
 
   useEffect(() => {
     loadPages()
   }, [loadPages])
+
+  useEffect(() => {
+    const sync = event => {
+      const change = event.detail
+      if (change?.entity !== 'page') return
+      if (change.type === 'delete-pending') setPages(current => current.filter(item => String(item.id) !== String(change.id)))
+      if (change.type === 'restored') setPages(current => sortPages(current.some(item => String(item.id) === String(change.item.id)) ? current : [...current, change.item]))
+    }
+    window.addEventListener('entity-change', sync)
+    return () => window.removeEventListener('entity-change', sync)
+  }, [])
 
   return { pages, loading, error, loadPages, createPage, updatePage, deletePage }
 }
